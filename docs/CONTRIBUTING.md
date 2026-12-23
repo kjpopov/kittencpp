@@ -1,0 +1,43 @@
+# Contributing to kittencpp
+
+Start with the [build guide](build.md) and [roadmap](roadmap.md). Branch from the latest `main` and keep each pull request focused on one change. Add regression tests for fixes, update the relevant guides and check off completed roadmap items. See [AGENTS.md](../AGENTS.md) for project conventions and the full verification policy.
+
+## Before pushing
+
+Commit your changes, including new files, so the review covers the complete PR. From the repository root, with `origin/main` up to date:
+
+```sh
+git diff --check origin/main...HEAD
+./check.sh
+coderabbit review --base origin/main --agent
+```
+
+Use the authenticated [CodeRabbit CLI](https://coderabbit.ai/cli) locally. Address relevant findings, commit fixes and rerun verification before every push. Report any blockers. Open your PR against `main` with the problem, solution, commands, results and untested cases. If speech changes, include an example, voice, speed and what to listen for. Leave merging to the maintainer.
+
+## Local checks
+
+The full checks require Clang and matching `llvm-cov` and `llvm-profdata` tools. Apple supplies these with the command line tools. On Ubuntu 24.04 install `clang llvm` and run `CC=clang CXX=clang++ ./check.sh` from a clean build directory.
+
+`./check.sh` runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, a build with AddressSanitizer and UndefinedBehaviorSanitizer, and an LLVM coverage build. Each build runs the English voice, grammar, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
+
+- Format C++ with `uvx clang-format@23.1.8 -i include/*.hpp src/*.hpp src/*.cpp tests/*.cpp`.
+- Run `./check.sh coverage` for just the coverage build and tests. The summary and `build-check/coverage/lcov.info` cover `src/` and `include/`. Local runs never upload coverage.
+
+## GitHub Actions
+
+After pushing, check the Linux Clang and GCC builds, Linux leak detection and CodeQL results for C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
+
+Linux Clang CI keeps the LCOV report as a `coverage` artifact for seven days. A separate job publishes it to [Codecov](https://app.codecov.io/gh/kjpopov/kittencpp) using GitHub OIDC. Pull requests from forks produce the artifact and skip the upload. The README badge tracks `main`.
+
+Hosted **macOS checks** are optional. For releases or large changes, maintainers can choose **Actions → macOS checks → Run workflow** and select a branch, or run `gh workflow run macos.yml --ref main` (replace `main` with a branch or tag containing the workflow). This runs `./check.sh all` with Apple Clang independently of regular CI.
+
+## Update dependencies
+
+After the initial build, edit `conanfile.txt` or the local recipe, then regenerate all pins. `--lockfile=""` prevents Conan from retaining the old recipe revision:
+
+```sh
+uvx conan@2.36.0 export recipes/kitten-text-processing --no-remote
+uvx conan@2.36.0 lock create . -pr:a "$PWD/build-check/profile" -s:a compiler.cppstd=23 --update --lockfile="" --lockfile-out=conan.lock
+```
+
+Review the lock diff and rerun `./check.sh`.

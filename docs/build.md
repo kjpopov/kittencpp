@@ -1,0 +1,60 @@
+# Build kittencpp
+
+## Prerequisites
+
+The build script supports Apple Silicon macOS and x86-64 Linux. You'll need Git, a C++23 compiler, CMake 3.20+, Python 3.8+, Make, Bash, curl, tar, shasum and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+- **macOS:** Install the Xcode command line tools with `xcode-select --install`, then run `brew install cmake python uv` with [Homebrew](https://brew.sh/).
+- **Ubuntu 24.04:** Run `sudo apt install git build-essential cmake python3 curl libdigest-sha-perl` and install uv using the link above.
+
+Both build methods use Python's standard library to generate the HTML5 character reference table. The CLI and C++ library run without Python.
+
+## First build
+
+```sh
+git clone https://github.com/kjpopov/kittencpp.git
+cd kittencpp
+./check.sh release
+```
+
+The first build needs network access. The script runs Conan 2 through `uvx` with a private build profile. `conan.lock` pins recipe revisions for MD4C, json-c, libzip, zlib and Kitten Text Processing. The script downloads the ONNX Runtime 1.32.0 CPU SDK and model files separately, checks their SHA-256 hashes and keeps them under `build-check/`.
+
+Once the tests pass, [make your first recording](usage.md). To reset the build or change compilers, remove `build-check/` and repeat the online build.
+
+## Offline rebuilds
+
+Keep `build-check/model/`, the SDK archive in `build-check/`, and the uv and Conan caches. With the same toolchain, run `./check.sh offline` to verify the assets, rebuild and run the release tests without downloads. If a cached dependency is missing, rerun `./check.sh release` online. The full [contributor checks](CONTRIBUTING.md) require network access.
+
+## English grammar and licenses
+
+The Conan build loads the [English grammar](usage.md#english-grammar) on first use from the Conan package path recorded at build time. Keep that package in the cache while using the build.
+
+The [local recipe](../recipes/kitten-text-processing/conanfile.py) verifies the [Kitten Text Processing 0.1.0 source](https://github.com/KittenML/kitten-text-processing/tree/1988d61ca82d51ad11cb4a541ac61e1f46677eb4) and uses the upstream exporter to check and unpack only the English grammar (about 6.5 MiB). The package includes `LICENSE`, `NOTICE` and `LICENSE-SACREMOSES` under `share/licenses/kitten_text_processing/`. Keep these files with redistributions to cover the Apache-2.0 code and NeMo-derived grammar and the MIT-licensed Sacremoses tables.
+
+The publisher lists the [model and associated assets](https://huggingface.co/KittenML/kitten-tts-2-mini) under Apache-2.0. This repository does not bundle them.
+
+## Manual build with system libraries
+
+This alternative skips Conan and uses basic number readings only. Install pkg-config, json-c, libzip and the [ONNX Runtime 1.32.0 CPU SDK](https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0). Set `ORT_ROOT` to the extracted SDK containing `include/` and `lib/`.
+
+CMake downloads and checksum-verifies [MD4C 0.6.0](https://github.com/mity/md4c/tree/v0.6.0) on first configure. For offline builds, pass `-DFETCHCONTENT_SOURCE_DIR_MD4C=/absolute/path/to/md4c-0.6.0` pointing to the extracted source tree.
+
+Place these files from the [tested model revision](https://huggingface.co/KittenML/kitten-tts-2-mini/tree/8e89ae2a718ee4bb893c67d67657e520e6112faf) in `model/`, preserving the `g2p` directory. Use trusted model files only.
+
+```text
+model/kitten_tts_2_mini.onnx
+model/voices_en.npz
+model/vocab.json
+model/g2p/cmu_misaki_us.json
+```
+
+Example on Apple Silicon, with the SDK extracted in the repository root:
+
+```sh
+brew install cmake python pkg-config json-c libzip
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DORT_ROOT="$PWD/onnxruntime-osx-arm64-1.32.0"
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+./build/kittencpp model eleanor hello.wav 'Hello, world!' > words.tsv
+afplay hello.wav
+```
