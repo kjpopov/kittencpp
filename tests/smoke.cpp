@@ -87,7 +87,8 @@ int main(int argc, char** argv) try {
     // Otis starts the vowel in "Every" well inside the model's padding token.
     const std::string joined =
         "The committee reviewed the annual budget and decided that several important projects would continue "
-        "through the coming winter season without further delay. Every reader noticed.";
+        "through the coming winter season without further delay. Every reader noticed the change before the meeting "
+        "was over.";
     size_t parts = 0;
     engine.stream(
         joined, "otis", 1.f,

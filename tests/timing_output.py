@@ -36,7 +36,8 @@ with tempfile.TemporaryDirectory() as directory:
     wav = Path(directory) / "article.wav"
     text = (
         "The committee reviewed the annual budget and decided that several important projects "
-        "would continue through the coming winter season without further delay. Benchmark."
+        "would continue through the coming winter season without further delay. "
+        "Benchmark results were ready for the team to review in the morning."
     )
     result = subprocess.run(
         [sys.argv[1], sys.argv[2], "eleanor", wav, "--profile", "narration", text],
