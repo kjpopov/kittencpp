@@ -89,3 +89,7 @@ The model receives phoneme IDs, a 256-float voice vector selected by token count
 - The engine looks for sentence breaks and splits long passages at word boundaries to stay within the model's 512-token limit. The rhythm can change at joins.
 - The NPZ reader accepts the specific little-endian float32 NPY layout in the tested English voice pack. Other packs and model versions are untested.
 - The model publisher lists the [model and associated assets](https://huggingface.co/KittenML/kitten-tts-2-mini) under Apache-2.0. This prototype does not bundle them.
+
+## License
+
+Dual-licensed under the MIT License or the Apache License 2.0, at your option.

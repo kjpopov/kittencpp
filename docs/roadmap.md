@@ -36,4 +36,5 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [ ] Try streaming playback and synchronized highlighting in a screen reader.
 - [ ] Evaluate additional Kitten language packs and their pronunciation requirements.
 - [ ] Verify Linux and Windows builds alongside macOS. Publish installation instructions and release binaries.
-- [ ] Choose a project license and document third-party notices before the first release.
+- [x] Choose a project license: MIT or Apache-2.0, at your option.
+- [ ] Include both license texts and document third-party notices before the first release.
