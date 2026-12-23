@@ -1,6 +1,6 @@
 # Read a document aloud
 
-After [building kittencpp](build.md), run these examples from the repository root. The CLI writes a mono 24 kHz PCM16 WAV, prints tab-separated word timings to stdout and reports progress to stderr.
+After [building kittencpp](build.md), run these examples from the repository root. The CLI writes a mono 24 kHz PCM16 WAV, prints tab-separated word timings to stdout and writes one progress line per chunk to stderr.
 
 ```sh
 ./build-check/release/kittencpp build-check/model eleanor hello.wav 'Hello, world!' > words.tsv

@@ -111,16 +111,13 @@ int main(int argc, char** argv) try {
         for (const auto& word : speech.words)
             std::cout << word.text << '\t' << word.begin_byte << '\t' << word.end_byte << '\t'
                       << samples + word.begin_sample << '\t' << samples + word.end_sample << '\n';
-        if (!std::cout.flush() || std::ferror(stdout)) {
-            if (chunks > 1) std::cerr << '\n';
-            throw std::runtime_error("Cannot write timings to stdout");
-        }
+        if (!std::cout.flush() || std::ferror(stdout)) throw std::runtime_error("Cannot write timings to stdout");
         samples += speech.samples.size();
-        std::cerr << "\rChunks: " << chunks << ", audio: " << double(samples) / kitten::sample_rate << " s";
+        std::cerr << "Chunks: " << chunks << ", audio: " << double(samples) / kitten::sample_rate << " s\n";
     });
     wav.finish(argv[3]);
     auto done = clock::now();
-    std::cerr << "\nLoad: " << std::chrono::duration<double>(ready - start).count()
+    std::cerr << "Load: " << std::chrono::duration<double>(ready - start).count()
               << " s, synthesis: " << std::chrono::duration<double>(done - ready).count() << " s\n";
 } catch (const std::exception& error) {
     std::cerr << "kittencpp: " << error.what() << '\n';
