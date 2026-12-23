@@ -58,6 +58,8 @@ if(BUILD_TESTING)
   target_link_libraries(frontend_test PRIVATE kitten json-c::json-c)
   add_test(NAME markdown COMMAND frontend_test "${KITTEN_MODEL_DIR}")
   add_test(NAME cli COMMAND kittencpp "${KITTEN_MODEL_DIR}" eleanor cli-test.wav "Hello, world!")
+  add_test(NAME timing_output COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/timing_output.py"
+           $<TARGET_FILE:kittencpp> "${KITTEN_MODEL_DIR}")
   list(APPEND kitten_targets kitten_test frontend_test)
 endif()
 

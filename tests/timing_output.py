@@ -1,0 +1,44 @@
+"""A failed timing stream must leave an existing WAV and its directory intact."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def check_failure(case, stdout, *, close_stdout=False):
+    with tempfile.TemporaryDirectory() as directory:
+        wav = Path(directory) / "article.wav"
+        wav.write_bytes(b"original")
+        command = [sys.argv[1], sys.argv[2], "eleanor", wav, "Hello, world!"]
+        if close_stdout:
+            command = ["sh", "-c", 'exec "$@" >&-', "sh", *command]
+        result = subprocess.run(command, stdout=stdout, stderr=subprocess.PIPE)
+        if result.returncode != 1 or b"Cannot write timings" not in result.stderr:
+            raise RuntimeError(f"{case}: exit {result.returncode}, stderr: {result.stderr!r}")
+        if wav.read_bytes() != b"original" or list(wav.parent.iterdir()) != [wav]:
+            raise RuntimeError(f"{case}: replaced the WAV or left a temporary file")
+
+
+with open(os.devnull, "rb") as readonly:
+    check_failure("read-only stdout", readonly)
+
+reader, writer = os.pipe()
+os.close(reader)
+with os.fdopen(writer, "wb") as broken_pipe:
+    check_failure("broken pipe", broken_pipe)
+
+check_failure("closed stdout", None, close_stdout=True)
+
+# Diagnostics must never end up inside the audio if descriptor 2 was closed.
+with tempfile.TemporaryDirectory() as directory:
+    wav = Path(directory) / "article.wav"
+    result = subprocess.run(
+        ["sh", "-c", 'exec "$@" 2>&-', "sh", sys.argv[1], sys.argv[2], "eleanor", wav, "Hello!"],
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    audio = wav.read_bytes()
+    if b"Hello\t" not in result.stdout or b"Chunks:" in audio or len(audio) != int.from_bytes(audio[4:8], "little") + 8:
+        raise RuntimeError("closed stderr: invalid WAV or missing timing output")

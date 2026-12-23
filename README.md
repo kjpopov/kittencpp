@@ -62,7 +62,9 @@ The CLI writes a mono 24 kHz PCM16 WAV, tab-separated word ranges to stdout, and
 
 All input modes use the same Markdown parser. Headings, list items, table cells, link labels and inline code are spoken. Link destinations, fenced and indented code blocks, raw HTML blocks, and most standalone URLs are skipped. Unknown symbols such as emoji are ignored. A document with no speakable English text produces an error.
 
-The CLI accepts up to 1 MiB of UTF-8 input and writes audio one chunk at a time. It replaces the output WAV after successful synthesis. The new WAV is owner-only, even when replacing a previously shared file. The WAV size limit is 4 GiB. Use separate paths for the document, WAV and TSV. Check that the TSV is complete before using it: a failed stdout write can currently go unreported.
+The CLI accepts up to 1 MiB of UTF-8 input and writes audio one chunk at a time. It replaces the output WAV after successful synthesis and timing output. The new WAV is owner-only, even when replacing a previously shared file. The WAV size limit is 4 GiB.
+
+Use separate paths for the document, WAV and TSV. If a timing write or flush fails, the CLI exits with an error and leaves the destination WAV unchanged. Discard any partial TSV on failure. To skip saving timings, redirect stdout to `/dev/null`.
 
 TSV ranges are zero-based and end-exclusive. Byte positions refer to the original document including Markdown syntax. Sample positions refer to the complete WAV. For example, `65%` has one timing row spanning the spoken phrase “sixty five percent.”
 

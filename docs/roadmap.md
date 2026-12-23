@@ -13,8 +13,8 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Read `hel**lo**` as one word while retaining its original byte range.
 - [x] Decode numeric and named HTML entities in Markdown, including `&#65;` and `&eacute;`.
 - [x] Preserve text after a literal ampersand in prose and inline code, e.g. `& hello;`.
-- [ ] Report timing output failures before replacing the destination WAV. Test with unwritable stdout.
-- [ ] Compare `stream` and `speak` timestamps directly across multiple chunks in the smoke test.
+- [x] Report timing output failures before replacing the destination WAV. Test with unwritable stdout.
+- [x] Compare `stream` and `speak` timestamps directly across multiple chunks in the smoke test.
 
 ### Native text normalization
 
