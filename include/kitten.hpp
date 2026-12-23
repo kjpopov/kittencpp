@@ -24,7 +24,7 @@ struct Speech {
 };
 
 // Adaptive uses the interactive budget once, then switches to narration.
-enum class ReadingProfile { adaptive, interactive, narration };
+enum class ReadingProfile : std::uint8_t { adaptive, interactive, narration };
 
 class Engine {
 public:
