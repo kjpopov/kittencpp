@@ -51,6 +51,8 @@ if(KITTEN_COVERAGE)
   if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR "Coverage requires Clang or Apple Clang")
   endif()
+  # A Conan toolchain can select the compiler without creating a cache entry.
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/coverage-compiler.txt" CONTENT "${CMAKE_CXX_COMPILER}\n")
   foreach(target IN LISTS kitten_targets)
     target_compile_options(${target} PRIVATE -fprofile-instr-generate -fcoverage-mapping)
   endforeach()

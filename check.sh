@@ -86,8 +86,8 @@ coverage() {
     mkdir -p "$dir"
     rm -f "$dir"/*.profraw "$dir/lcov.info"
     LLVM_PROFILE_FILE="$dir/%m-%p.profraw" test_build coverage OFF ON
-    # Raw profiles are version-specific. CMake can cache a different Clang from CXX.
-    compiler=$(sed -n 's/^CMAKE_CXX_COMPILER:[^=]*=//p' "$dir/CMakeCache.txt")
+    # Raw profiles are version-specific. Use the Clang selected by CMake.
+    IFS= read -r compiler < "$dir/coverage-compiler.txt"
     if [[ $(uname -s) == Darwin ]]; then
         cov=$("$compiler" -print-prog-name=llvm-cov)
         profdata=$("$compiler" -print-prog-name=llvm-profdata)
