@@ -1,0 +1,7 @@
+/build*/
+/model
+/onnxruntime-*/
+/demo/
+*.wav
+*.tsv
+.DS_Store
