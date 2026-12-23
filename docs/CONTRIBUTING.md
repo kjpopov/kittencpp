@@ -14,6 +14,18 @@ coderabbit review --base origin/main --agent
 
 Use the authenticated [CodeRabbit CLI](https://coderabbit.ai/cli) locally. Address relevant findings, commit fixes and rerun verification before every push. Report any blockers. Open your PR against `main` with the problem, solution, commands, results and untested cases. If speech changes, include an example, voice, speed and what to listen for. Leave merging to the maintainer.
 
+## Listening reviews
+
+Place short PCM WAVs under the primary checkout’s ignored `build-listening/` directory. From that checkout, use Python 3 to create a self-contained, offline page:
+
+```sh
+python3 -I tools/listening_review.py --name pacing --title 'Reading pace' \
+  --group 'Eleanor at 1×' 'How natural is the pause after “boat”?' \
+  build-listening/first.wav build-listening/second.wav
+```
+
+Repeat `--group` with a label, cue and filenames for other comparisons. Each page embeds up to 32 MiB of WAVs and needs a unique name. Open `build-listening/pacing.html`, enter feedback, and generate and copy the prompt before closing the tab. Notes are temporary. The prompt includes all filenames, cues and feedback. Keep the page private because it contains the recordings. See the [listening-review skill](../.agents/skills/listening-review/SKILL.md) for the review workflow.
+
 ## Local checks
 
 The full checks require Clang and matching `llvm-cov` and `llvm-profdata` tools. Apple supplies these with the command line tools. On Ubuntu 24.04 install `clang llvm` and run `CC=clang CXX=clang++ ./check.sh` from a clean build directory.

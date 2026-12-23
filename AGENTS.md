@@ -14,6 +14,7 @@
 - Preserve half-open byte ranges in the original UTF-8 input. `Engine::stream` sample ranges start at each chunk; `Engine::speak` and CLI timestamps use the complete recording. Test both sides of a chunk boundary when changing timing.
 - Keep each inference within 512 tokens including padding. Check model output types, sizes, and durations before using them.
 - Keep models, SDKs, builds, generated audio, timing files, and personal documents out of Git. Use small, original text fixtures for tests.
+- When a human needs to assess speech, follow the [listening-review skill](.agents/skills/listening-review/SKILL.md). Store samples and generated pages under `build-listening/` in the primary checkout. Keep Downloads clear.
 
 ## Verification
 
