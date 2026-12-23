@@ -412,10 +412,18 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
 }
 } // namespace
 
-void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit) {
+void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
+            ReadingProfile profile) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
+    // Count the initial padding token. Leave space for punctuation and two
+    // final tokens even when a single pronunciation exceeds the target.
+    struct Budget {
+        size_t sentence, target;
+    };
+    constexpr Budget interactive{36, 104}, narration{110, 240};
+    auto budget = profile == ReadingProfile::narration ? narration : interactive;
     Tokens chunk;
     bool spoken = false;
     auto id = [&](string_view symbol) {
@@ -429,13 +437,14 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         if (chunk.spans.empty()) return;
         chunk.ids.insert(chunk.ids.end(), {10, 0});
         emit(chunk);
+        if (profile == ReadingProfile::adaptive) budget = narration;
         spoken = true;
         chunk = Tokens{};
     };
     char mark = 0;
     auto punctuate = [&] {
         if (mark && !chunk.spans.empty()) chunk.ids.push_back(id(string_view(&mark, 1)));
-        if (mark && ".!?"sv.find(mark) != string_view::npos && chunk.ids.size() >= 110) flush();
+        if (mark && ".!?"sv.find(mark) != string_view::npos && chunk.ids.size() >= budget.sentence) flush();
         mark = 0;
     };
     scan(text, lexicon, [&](const Unit& unit) {
@@ -451,7 +460,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
             ids.push_back(id(string_view(unit.phones).substr(start, i - start)));
         }
         if (ids.empty() || ids.size() > 508) throw std::runtime_error("Invalid pronunciation length");
-        if (chunk.ids.size() + ids.size() + 1 > 240) flush();
+        if (chunk.ids.size() + ids.size() + 1 > budget.target) flush();
         if (!chunk.spans.empty()) chunk.ids.push_back(id(" "));
         auto first = chunk.ids.size();
         chunk.ids.insert(chunk.ids.end(), ids.begin(), ids.end());

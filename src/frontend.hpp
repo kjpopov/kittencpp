@@ -1,4 +1,5 @@
 #pragma once
+#include "kitten.hpp"
 #include <cstdint>
 #include <functional>
 #include <string_view>
@@ -14,5 +15,6 @@ struct Tokens {
     std::vector<Span> spans;
 };
 
-void encode(std::string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit);
+void encode(std::string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
+            ReadingProfile profile = ReadingProfile::adaptive);
 } // namespace kitten

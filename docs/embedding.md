@@ -20,6 +20,15 @@ for (const auto& word : speech.words) {
 
 Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.
 
+Both methods accept a [reading profile](usage.md#reading-profiles) as their final argument. The default is `kitten::ReadingProfile::adaptive`. For example:
+
+```cpp
+engine.stream(text, "danny", 1.0f, callback, kitten::ReadingProfile::interactive);
+auto recording = engine.speak(text, "danny", 1.0f, kitten::ReadingProfile::narration);
+```
+
+Each call plans the same chunk boundaries for the same document and profile, independent of callback timing. Interactive mode looks for a sentence end after 36 tokens and aims to stay within 104 tokens. Narration uses 110 and 240 respectively. Adaptive switches from interactive to narration after the first chunk. A single long pronunciation can exceed those targets; the 512-token model limit includes padding.
+
 After the first chunk, the engine checks the waveform for speech inside the model's predicted leading silence. It keeps a 25 ms lead-in when available and moves the first highlight to the frame containing the early sound. Use the timings returned with each recording: small variations in the waveform can change how much padding is trimmed.
 
 ## Model details

@@ -88,27 +88,33 @@ struct Engine::Impl {
 Engine::Engine(const std::filesystem::path& dir) : impl(std::make_unique<Impl>(dir)) {}
 Engine::~Engine() = default;
 
-Speech Engine::speak(std::string_view text, std::string_view voice, float speed) {
+Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile) {
     Speech all;
-    stream(text, voice, speed, [&](Speech&& chunk) {
-        for (auto& word : chunk.words) {
-            word.begin_sample += all.samples.size();
-            word.end_sample += all.samples.size();
-            all.words.push_back(std::move(word));
-        }
-        all.samples.insert(all.samples.end(), chunk.samples.begin(), chunk.samples.end());
-    });
+    stream(
+        text, voice, speed,
+        [&](Speech&& chunk) {
+            for (auto& word : chunk.words) {
+                word.begin_sample += all.samples.size();
+                word.end_sample += all.samples.size();
+                all.words.push_back(std::move(word));
+            }
+            all.samples.insert(all.samples.end(), chunk.samples.begin(), chunk.samples.end());
+        },
+        profile);
     return all;
 }
 
 void Engine::stream(std::string_view text, std::string_view voice, float speed,
-                    const std::function<void(Speech&&)>& emit) {
+                    const std::function<void(Speech&&)>& emit, ReadingProfile profile) {
     if (!(speed >= 0.5f && speed <= 2.f)) throw runtime_error("Speed must be between 0.5 and 2");
     bool first = true;
-    encode(text, impl->lexicon.get(), impl->vocab.get(), [&](Tokens& tokens) {
-        emit(impl->render(tokens, text, voice, speed, first));
-        first = false;
-    });
+    encode(
+        text, impl->lexicon.get(), impl->vocab.get(),
+        [&](Tokens& tokens) {
+            emit(impl->render(tokens, text, voice, speed, first));
+            first = false;
+        },
+        profile);
 }
 
 Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed,
