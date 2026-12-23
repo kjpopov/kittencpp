@@ -8,7 +8,9 @@ See the [roadmap](docs/roadmap.md) for planned work and the [contribution guide]
 
 ## Build and run
 
-On Apple Silicon macOS or x86-64 Linux, install a C++23 compiler, CMake 3.20+, Make, Bash, curl, tar, shasum and [uv](https://docs.astral.sh/uv/getting-started/installation/). For example, on macOS install the Xcode command line tools and run `brew install cmake uv`. On Ubuntu 24.04 install `build-essential cmake curl libdigest-sha-perl` and uv.
+On Apple Silicon macOS or x86-64 Linux, install a C++23 compiler, CMake 3.20+, Python 3.8+, Make, Bash, curl, tar, shasum and [uv](https://docs.astral.sh/uv/getting-started/installation/). For example, on macOS install the Xcode command line tools and run `brew install cmake python uv`. On Ubuntu 24.04 install `build-essential cmake python3 curl libdigest-sha-perl` and uv.
+
+Both build methods use Python's standard library to generate the HTML5 character reference table. The library and CLI run without Python.
 
 ```sh
 ./check.sh release
@@ -41,7 +43,7 @@ model/g2p/cmu_misaki_us.json
 ```
 
 ```sh
-brew install cmake pkg-config json-c libzip
+brew install cmake python pkg-config json-c libzip
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DORT_ROOT="$PWD/onnxruntime-osx-arm64-1.32.0"
 cmake --build build -j
 ctest --test-dir build --output-on-failure
@@ -65,6 +67,8 @@ The CLI accepts up to 1 MiB of UTF-8 input and writes audio one chunk at a time.
 TSV ranges are zero-based and end-exclusive. Byte positions refer to the original document including Markdown syntax. Sample positions refer to the complete WAV. For example, `65%` has one timing row spanning the spoken phrase “sixty five percent.”
 
 Emphasis inside a word preserves its pronunciation and timing. `hel**lo**` is spoken as “hello” with one row covering bytes `[0, 7)`. The `word` column contains the original slice `hel**lo`, including the markers between the letters and excluding the closing markers.
+
+Markdown character references are decoded once before pronunciation. For example, `&#65;` reads as “A” and `caf&eacute;` reads like `café` with one timing row for the full source spelling. Unknown names, escaped ampersands and inline code stay literal. A standalone `&` reads as “and.”
 
 ## Embedding
 

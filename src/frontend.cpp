@@ -1,10 +1,11 @@
 #include "frontend.hpp"
 #include "kitten.hpp"
 #include <algorithm>
-#include <array>
+#include <charconv>
 #include <exception>
 #include <json-c/json.h>
 #include <md4c.h>
+#include <span>
 #include <stdexcept>
 
 namespace kitten {
@@ -17,6 +18,7 @@ using std::string_view;
 struct Slice {
     size_t begin, size;
     char pause;
+    bool entity;
 };
 struct Markdown {
     string_view source;
@@ -50,7 +52,7 @@ struct Markdown {
             const auto offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(md.source.data());
             if (offset > md.source.size() || len > md.source.size() - offset) return 0;
             try {
-                md.slices.push_back({offset, len, 0});
+                md.slices.push_back({offset, len, 0, type == MD_TEXT_ENTITY});
             } catch (...) {
                 md.error = std::current_exception();
                 return 1;
@@ -62,6 +64,79 @@ struct Markdown {
             throw std::runtime_error("Markdown parsing failed");
         }
     }
+};
+
+// MD4C recognizes the syntax of a reference but leaves validation and
+// decoding to the renderer. Unknown names stay literal, as in CommonMark.
+std::string decode_entity(string_view ref) {
+    if (!ref.starts_with("&#")) {
+        struct Entry {
+            string_view name, value;
+        };
+        static constexpr Entry names[]{
+#include "entities.inc"
+        };
+        auto it = std::lower_bound(std::begin(names), std::end(names), ref,
+                                   [](const Entry& e, string_view key) { return e.name < key; });
+        return std::string(it != std::end(names) && it->name == ref ? it->value : ref);
+    }
+    auto digits = ref.substr(2, ref.size() - 3);
+    const bool hex = digits.starts_with('x') || digits.starts_with('X');
+    if (hex) digits.remove_prefix(1);
+    unsigned cp = 0;
+    auto [ptr, error] = std::from_chars(digits.data(), digits.data() + digits.size(), cp, hex ? 16 : 10);
+    if (error != std::errc{} || ptr != digits.data() + digits.size() || cp == 0 || cp > 0x10ffff ||
+        (cp >= 0xd800 && cp <= 0xdfff))
+        return "�";
+    if (cp < 0x80) return std::string(1, static_cast<char>(cp));
+    auto tail = [](unsigned bits) { return static_cast<char>(0x80U | (bits & 63U)); };
+    if (cp < 0x800) return {static_cast<char>(0xc0U | (cp >> 6U)), tail(cp)};
+    if (cp < 0x10000) return {static_cast<char>(0xe0U | (cp >> 12U)), tail(cp >> 6U), tail(cp)};
+    return {static_cast<char>(0xf0U | (cp >> 18U)), tail(cp >> 12U), tail(cp >> 6U), tail(cp)};
+}
+
+// Join adjacent callbacks around references before scanning. This keeps
+// numbers and URLs intact. Ordinary slices need no copy or offset table.
+struct DecodedRun {
+    std::string decoded;
+    std::vector<size_t> offsets;
+    size_t base;
+    string_view original;
+    char pause;
+
+    DecodedRun(string_view source, std::span<const Slice>& remaining) : base(remaining.front().begin) {
+        size_t count = 1;
+        while (count < remaining.size()) {
+            const auto& prev = remaining[count - 1];
+            const auto& next = remaining[count];
+            if (prev.pause || prev.begin + prev.size != next.begin || (!prev.entity && !next.entity)) break;
+            ++count;
+        }
+        auto run = remaining.first(count);
+        remaining = remaining.subspan(count);
+        pause = run.back().pause;
+        if (count == 1 && !run.front().entity) {
+            original = source.substr(base, run.front().size);
+            return;
+        }
+        offsets.push_back(base);
+        for (auto slice : run) {
+            const auto raw = source.substr(slice.begin, slice.size);
+            if (slice.entity) {
+                const auto value = decode_entity(raw);
+                if (value != raw) {
+                    decoded += value;
+                    offsets.insert(offsets.end(), value.size(), slice.begin + slice.size);
+                    continue;
+                }
+            }
+            decoded += raw;
+            for (size_t i = 1; i <= raw.size(); ++i) offsets.push_back(slice.begin + i);
+        }
+    }
+
+    string_view text() const { return offsets.empty() ? original : string_view(decoded); }
+    size_t offset(size_t i) const { return offsets.empty() ? base + i : offsets[i]; }
 };
 
 bool digit(char c) { return c >= '0' && c <= '9'; }
@@ -166,13 +241,18 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
         emit(Unit{begin, end, pronounce(lexicon, word)});
         word.clear();
     };
-    for (auto [base, size, pause] : Markdown(text).slices) {
+    const Markdown md(text);
+    std::span<const Slice> remaining(md.slices);
+    while (!remaining.empty()) {
+        const DecodedRun run(text, remaining);
+        const auto base = run.base;
         // MD4C omits emphasis markers between text slices. Only bridge those
         // gaps: links, code delimiters and line breaks still separate words.
         if (base < previous_end || text.substr(previous_end, base - previous_end).find_first_not_of("*_") != text.npos)
             finish_word();
-        previous_end = base + size;
-        const auto s = text.substr(base, size);
+        const auto s = run.text();
+        const auto size = s.size();
+        previous_end = run.offset(size);
         for (size_t i = 0; i < size;) {
             const auto start = i;
             const auto rest = s.substr(i);
@@ -185,10 +265,15 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
             size_t width;
             const char ch = fold(rest, width);
             if (ch >= 'a' && ch <= 'z') {
-                if (word.empty()) begin = base + i;
+                // A single &fjlig; expands to two letters. Never split it
+                // between rows, which would leave the second range empty.
+                if (word.size() + 1 == max_word_size && i + width < size &&
+                    run.offset(i + width) == run.offset(i + width + 1))
+                    finish_word();
+                if (word.empty()) begin = run.offset(i);
                 word += ch;
                 i += width;
-                end = base + i;
+                end = run.offset(i);
                 if (word.size() == max_word_size) finish_word();
                 continue;
             }
@@ -210,17 +295,12 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
                     phones += " " + pronounce(lexicon, "percent");
                     ++i;
                 }
-                emit(Unit{base + start, base + i, std::move(phones)});
+                emit(Unit{run.offset(start), run.offset(i), std::move(phones)});
                 continue;
             }
             string_view symbol;
             char mark = 0;
-            if (rest.starts_with("&amp;")) {
-                symbol = "and";
-                width = 5;
-            } else if (s[i] == '&' && s.ends_with(';') && i == 0)
-                width = size;
-            else if (s[i] == '&')
+            if (s[i] == '&')
                 symbol = "and";
             else if (s[i] == '+')
                 symbol = "plus";
@@ -236,12 +316,12 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
             } else if (".,!?:;"sv.find(s[i]) != s.npos)
                 mark = s[i];
             i += width;
-            if (!symbol.empty()) emit(Unit{base + start, base + i, pronounce(lexicon, symbol)});
+            if (!symbol.empty()) emit(Unit{run.offset(start), run.offset(i), pronounce(lexicon, symbol)});
             if (mark) emit(Unit{0, 0, {}, mark});
         }
-        if (pause) {
+        if (run.pause) {
             finish_word();
-            emit(Unit{0, 0, {}, pause});
+            emit(Unit{0, 0, {}, run.pause});
         }
     }
     finish_word();

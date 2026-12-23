@@ -33,6 +33,26 @@ int main(int argc, char** argv) try {
         tokens("one`two`") != tokens("one two") || tokens("one[two](url)") != tokens("one two") ||
         tokens("one_two") != tokens("one two") || tokens("one**https://example.org** two") != tokens("one two"))
         throw std::runtime_error("Unexpected Markdown word boundary");
+    if (tokens("& hello;") != tokens("and hello;") || tokens("`& hello;`") != tokens("and hello;"))
+        throw std::runtime_error("Lost text following a literal ampersand");
+    if (tokens("Say &#65; and caf&eacute;.") != tokens("Say A and café.") ||
+        tokens("[H&#x45;L**l&#X6F;**](url) can&rsquo;t") != tokens("hello can't") ||
+        tokens("6&#53;&period;5&percnt; &AMP; 2&times;3") != tokens("65.5% and 2×3") ||
+        tokens("one&nbsp;two&mdash;three&hellip;") != tokens("one two—three…") ||
+        tokens("&fjlig;ord &#x1F600; &#0; &#xD800; &#x110000; end") != tokens("fjord end"))
+        throw std::runtime_error("Entity pronunciation mismatch");
+    if (tokens("`&amp;` \\&amp; &unknown;") != tokens("and amp; and amp; and unknown;") ||
+        tokens("&amp;amp;") != tokens("and amp;") ||
+        tokens("see https://example.org/a?x=1&amp;y=2 here") != tokens("see here"))
+        throw std::runtime_error("Unexpected entity decoding");
+    const auto boundary = std::string(31, 'w') + "&fjlig;ord";
+    std::vector<std::string_view> ranges;
+    kitten::encode(boundary, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
+        for (auto span : chunk.spans)
+            ranges.push_back(std::string_view(boundary).substr(span.begin_byte, span.end_byte - span.begin_byte));
+    });
+    if (ranges.size() != 2 || ranges[0] != boundary.substr(0, 31) || ranges[1] != "&fjlig;ord")
+        throw std::runtime_error("Split a two-letter entity across source ranges");
     std::string text;
     for (int i = 0; i < 100; ++i) text += "# Hello!\n\n- **World** [link](https://example.org) ✅\n\n";
     text += "| Test | Results |\n|---|---|\n| `foo` | 3.10 |\n\n";
