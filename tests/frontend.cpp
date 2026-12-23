@@ -54,6 +54,17 @@ int main(int argc, char** argv) try {
         tokens("$0.05; $1,250.00?") != tokens("five cents; one thousand two hundred and fifty dollars?") ||
         tokens("Meet at 01:05AM—£0.01!") != tokens("Meet at one oh five ay em—one penny!"))
         throw std::runtime_error("English phrase pronunciation mismatch");
+    if (tokens("Pay&#160;$12.50 and $12.50&nbsp;now.") !=
+            tokens("Pay twelve dollars fifty cents and twelve dollars fifty cents now.") ||
+        tokens("3.5&nbsp;kg at 5:45&#160;pm") != tokens("three point five kilograms at five forty five PM"))
+        throw std::runtime_error("Nonbreaking space interrupted a phrase");
+    if (tokens("$5 million, £2.5 million and €1 million") !=
+            tokens("five million dollars, two point five million pounds and one million euros") ||
+        tokens("$1 billion, £2 billion and €3&nbsp;**billion**") !=
+            tokens("one billion dollars, two billion pounds and three billion euros") ||
+        tokens("$1,200 million and $1200 million") !=
+            tokens("one thousand two hundred million dollars and one thousand two hundred million dollars"))
+        throw std::runtime_error("Unexpected currency magnitude");
     if (tokens("`$12.50` $1.234 $2beta 3 kgx 3\nkg") != tokens("12.50 1.234 2beta 3 kgx three kg"))
         throw std::runtime_error("Unexpected English phrase match");
     constexpr std::string_view amount = "$**999,999,999.99**";

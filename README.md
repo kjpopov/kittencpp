@@ -34,6 +34,8 @@ Pay **$12.50** at [5:45 pm](https://example.org) for 3.5 kg.
 
 This reads “Pay twelve dollars fifty cents at five forty five PM for three point five kilograms.” Each expression has a single timing row spanning the full spoken phrase. The byte range covers the original expression, including any internal emphasis markers or character references. Inline code keeps the basic number readings.
 
+Prices accept up to nine whole digits, optional thousands separators and one or two decimal places. A following `million`, `billion` or `trillion` stays in the same highlight: `$2.5 million` reads “two point five million dollars.” A single regular or nonbreaking space can separate the parts of an expression.
+
 The grammar loads locally on first use from the Conan package path recorded at build time. Keep that package in the cache while using the build. The manual build below uses basic number readings only.
 
 The [local recipe](recipes/kitten-text-processing/conanfile.py) verifies the source archive and uses the upstream exporter to check and unpack only the English grammar (about 6.5 MiB). The package includes `LICENSE`, `NOTICE` and `LICENSE-SACREMOSES` under `share/licenses/kitten_text_processing/`. Keep these files with redistributions to cover the Apache-2.0 code and NeMo-derived grammar and the MIT-licensed Sacremoses tables.

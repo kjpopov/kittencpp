@@ -249,29 +249,50 @@ string_view expression(string_view text, size_t pos) {
     if (!digit(rest.front()) && !rest.starts_with('$') && !rest.starts_with("€") && !rest.starts_with("£")) return {};
     const auto before = text.substr(0, pos);
     if (!before.empty() && " (\"'[{\t:;"sv.find(before.back()) == string_view::npos && !before.ends_with("“") &&
-        !before.ends_with("—") && !before.ends_with("–"))
+        !before.ends_with("—") && !before.ends_with("–") && !before.ends_with("\u00a0"))
         return {};
     static const std::regex pattern(
-        R"((?:\$|€|£)(?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?|)"
-        R"((?:0?[1-9]|1[0-2]):[0-5][0-9] ?(?:am|pm|AM|PM)|)"
-        R"((?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})? ?kg)");
+        R"((?:\$|€|£)(?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?)"
+        R"((?:(?: |\xC2\xA0)(?:million|billion|trillion)\b)?|)"
+        R"((?:0?[1-9]|1[0-2]):[0-5][0-9](?: |\xC2\xA0)?(?:am|pm|AM|PM)|)"
+        R"((?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?(?: |\xC2\xA0)?kg)");
     std::cmatch match;
-    const auto prefix = rest.substr(0, 24);
+    const auto prefix = rest.substr(0, 32);
     if (!std::regex_search(prefix.data(), prefix.data() + prefix.size(), match, pattern,
                            std::regex_constants::match_continuous))
         return {};
     const auto length = static_cast<size_t>(match.length());
     const auto after = rest.substr(length);
     if (!after.empty() && " \t\r\n.,;:!?)]}\"'"sv.find(after.front()) == string_view::npos && !after.starts_with("—") &&
-        !after.starts_with("–") && !after.starts_with("”"))
+        !after.starts_with("–") && !after.starts_with("”") && !after.starts_with("\u00a0"))
         return {};
     if (after.size() >= 2 && (after.front() == '.' || after.front() == ',') && digit(after[1])) return {};
     return rest.substr(0, length);
 }
 
-std::string expand(json_object* lexicon, string_view phrase) {
+std::string normalize(std::string phrase) {
     static const kitten_text_processing::Normalizer grammar(KITTEN_GRAMMAR_DIR);
-    const auto spoken = grammar.normalize_text(phrase);
+    if (auto space = phrase.find("\u00a0"); space != phrase.npos) phrase.replace(space, 2, 1, ' ');
+    const auto separator = phrase.find(' ');
+    if (digit(phrase.front()) || separator == phrase.npos) return grammar.normalize_text(phrase);
+
+    // With a magnitude, read the fraction as a decimal. Normalize the
+    // grouped number alone: the grammar misorders the unit for "$1200 million".
+    const auto first = phrase.find_first_of("0123456789");
+    auto value = phrase.substr(first, separator - first);
+    if (value.find(',') == value.npos) {
+        auto digits = value.substr(0, value.find('.')).size();
+        while (digits > 3) {
+            digits -= 3;
+            value.insert(digits, 1, ',');
+        }
+    }
+    const auto unit = phrase.starts_with('$') ? " dollars" : phrase.starts_with("£") ? " pounds" : " euros";
+    return grammar.normalize_text(value) + phrase.substr(separator) + unit;
+}
+
+std::string expand(json_object* lexicon, string_view phrase) {
+    const auto spoken = normalize(std::string(phrase));
     std::string result;
     string_view rest(spoken);
     while (!rest.empty()) {
