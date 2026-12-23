@@ -1,4 +1,4 @@
-"""A failed timing stream must leave an existing WAV and its directory intact."""
+"""Check timing output alongside progress messages and on write failures."""
 
 import os
 from pathlib import Path
@@ -30,6 +30,22 @@ with os.fdopen(writer, "wb") as broken_pipe:
     check_failure("broken pipe", broken_pipe)
 
 check_failure("closed stdout", None, close_stdout=True)
+
+# A terminal displays both streams together. Force a second chunk after the first sentence.
+with tempfile.TemporaryDirectory() as directory:
+    wav = Path(directory) / "article.wav"
+    text = (
+        "The committee reviewed the annual budget and decided that several important projects "
+        "would continue through the coming winter season without further delay. Benchmark."
+    )
+    result = subprocess.run(
+        [sys.argv[1], sys.argv[2], "eleanor", wav, text],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=True,
+    )
+    if b" s\nBenchmark\t" not in result.stdout or b" s\nLoad: " not in result.stdout:
+        raise RuntimeError(f"expected separate progress and timing lines: {result.stdout!r}")
 
 # Diagnostics must never end up inside the audio if descriptor 2 was closed.
 with tempfile.TemporaryDirectory() as directory:
