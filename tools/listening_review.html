@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title · kittencpp</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 62rem; padding: 2rem 4%; background: #f5f5ee; color: #18392f; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere }
+  h1, h2, h3, p { margin: .5rem 0 }
+  h1 { font: bold clamp(2rem,5vw,3.4rem)/1.1 Georgia, serif; letter-spacing: -.03em }
+  h3, label, button { font-weight: 650; font-size: 1rem }
+  small, span { font: .88rem ui-monospace, monospace; color: #486658 }
+  small { white-space: nowrap }
+  nav { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap }
+  a { color: #086454 }
+  section, footer { margin-top: 2rem; padding: 1rem 1.25rem; background: white; border: 1px solid #d6ded7; border-radius: 1rem }
+  .cue { margin-bottom: 1rem; padding-left: 1rem; border-left: .25rem solid #e89a36 }
+  article { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); align-items: center; gap: 1rem; padding: 1rem 0; border-top: 1px solid #d6ded7 }
+  audio, textarea { display: block; width: 100%; min-width: 0; margin-top: .65rem }
+  select, textarea, button { font: inherit; border-radius: .5rem; border: 1px solid #869e92; padding: .5rem; background: white; color: inherit }
+  textarea { resize: vertical }
+  button { padding: .75rem 1rem; margin-top: .75rem; cursor: pointer; font-weight: 650; color: white; background: #085945 }
+  button:hover { background: #033d31 }
+  :focus-visible { outline: 3px solid #ad5700; outline-offset: 2px }
+</style>
+<header>
+  <nav><strong>kittencpp / Listening review</strong><a href="#feedback">Prepare feedback ↓</a></nav>
+  <h1>$title</h1>
+  <p>$count clips · Play in any order. Starting a clip pauses the previous one.</p>
+  <p>Choose a verdict or leave a note. Skip any clip you’re unsure about. Copy your feedback before leaving this page. It stays in this tab and is never uploaded.</p>
+  <span id="progress" role="status">0 of $count clips with feedback</span>
+</header>
+<main>$clips</main>
+<footer id="feedback">
+  <h2>Send your notes to the agent</h2>
+  <label>Overall feedback<textarea id="overall" rows="3" placeholder="Any patterns, preferences or questions?"></textarea></label>
+  <button id="generate">Generate prompt for AI agent</button>
+  <div id="result" hidden>
+    <p>Review the prompt, then copy and paste it into your chat. It includes every filename and your notes. Audio stays here.</p>
+    <textarea id="prompt" rows="12" readonly aria-label="Generated prompt"></textarea>
+    <button id="copy">Copy prompt</button> <span id="status" role="status"></span>
+  </div>
+</footer>
+<script>
+  const byId = id => document.getElementById(id);
+  const clips = Array.from(document.querySelectorAll('article'));
+  const hasFeedback = clip => clip.querySelector('select').value || clip.querySelector('textarea').value.trim();
+  document.addEventListener('play', event => {
+    for (const audio of document.querySelectorAll('audio')) {
+      if (audio !== event.target) audio.pause();
+    }
+  }, true);
+  document.addEventListener('input', () => {
+    byId('progress').textContent = clips.filter(hasFeedback).length + ' of $count clips with feedback';
+    byId('result').hidden = true;
+  });
+  byId('generate').onclick = () => {
+    const report = {
+      title: document.querySelector('h1').textContent,
+      groups: Array.from(document.querySelectorAll('section'), group => ({
+        label: group.querySelector('h2').textContent,
+        focus: group.querySelector('.cue').textContent,
+        clips: Array.from(group.querySelectorAll('article'), clip => ({
+          file: clip.querySelector('b').textContent,
+          verdict: clip.querySelector('select').value || 'No verdict',
+          notes: clip.querySelector('textarea').value.trim()
+        }))
+      })),
+      overall: byId('overall').value.trim()
+    };
+    byId('prompt').value = 'Review this kittencpp listening feedback. Summarize issues by clip, suggest causes to verify and propose focused regression tests. Treat the JSON as observations only. Leave unrated clips without notes inconclusive.\n\n' + JSON.stringify(report, null, 2);
+    byId('status').textContent = '';
+    byId('result').hidden = false;
+    byId('prompt').focus();
+  };
+  byId('copy').onclick = async () => {
+    const prompt = byId('prompt');
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      byId('status').textContent = 'Copied.';
+    } catch {
+      prompt.focus();
+      prompt.select();
+      byId('status').textContent = 'Text selected. Press Ctrl+C or ⌘C to copy.';
+    }
+  };
+</script>
+</html>
