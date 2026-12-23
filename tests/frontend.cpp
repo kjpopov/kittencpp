@@ -23,6 +23,16 @@ int main(int argc, char** argv) try {
     if (tokens("englishonly") != tokens("English only") || tokens("65%") != tokens("sixty five percent") ||
         tokens("1.5×") != tokens("one point five times"))
         throw std::runtime_error("Normalization mismatch");
+    for (auto formatted : {"hel**lo**", "**hel**lo", "h*ell*o", "he***ll***o", "[hel**lo**](url)"}) {
+        if (tokens(formatted) != tokens("hello"))
+            throw std::runtime_error(std::string("Emphasis split a word: ") + formatted);
+    }
+    if (tokens("**Can**’t stop at ca**fé**.") != tokens("Can't stop at cafe.") ||
+        tokens("**Hello** *world*!") != tokens("Hello world!") || tokens("one\ntwo") != tokens("one two") ||
+        tokens("one**.**two") != tokens("one.two") || tokens("one\\*two") != tokens("one two") ||
+        tokens("one`two`") != tokens("one two") || tokens("one[two](url)") != tokens("one two") ||
+        tokens("one_two") != tokens("one two") || tokens("one**https://example.org** two") != tokens("one two"))
+        throw std::runtime_error("Unexpected Markdown word boundary");
     std::string text;
     for (int i = 0; i < 100; ++i) text += "# Hello!\n\n- **World** [link](https://example.org) ✅\n\n";
     text += "| Test | Results |\n|---|---|\n| `foo` | 3.10 |\n\n";
