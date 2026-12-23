@@ -113,21 +113,48 @@ int main(int argc, char** argv) try {
         if (cursor != input.size()) throw std::runtime_error("Missing final word");
         return sizes;
     };
-    // Four sentences of six words. The short budget fits one sentence, the long one fits three.
+    const auto ending = "The committee agreed to proceed without further delay. Every reader noticed";
+    if (plan(ending) != std::vector<size_t>{11} || plan(ending, ReadingProfile::interactive) != std::vector<size_t>{11})
+        throw std::runtime_error("Isolated a short closing sentence");
+    // Each 'word' costs six tokens including the separator. All three breaks fit the short budget.
+    auto words = [](size_t count) {
+        std::string result = "word";
+        for (size_t i = 1; i < count; ++i) result += " word";
+        return result;
+    };
+    for (auto separator : {", ", "; ", ": ", " — "}) {
+        if (plan(words(10) + separator + words(12)) != std::vector<size_t>{10, 12})
+            throw std::runtime_error("Missed clause boundary");
+    }
+    if (plan(words(7) + "!\n\n" + words(4) + ". " + words(3) + ", " + words(10)).front() != 7 ||
+        plan(words(7) + ". " + words(4) + "\n\n" + words(3) + ", " + words(10)).front() != 11 ||
+        plan(words(7) + ". " + words(6) + ", " + words(10)).front() != 7)
+        throw std::runtime_error("Unexpected boundary priority");
+    const auto unbroken = plan(words(18));
+    if (unbroken.size() != 2 || unbroken.back() < 4 || unbroken.front() + unbroken.back() != 18)
+        throw std::runtime_error("Unbalanced word fallback");
+    if (plan("Yes, " + words(22)).front() == 1) throw std::runtime_error("Isolated a short introduction");
+    // The last six words are too short for a separate narration chunk.
     std::string sample;
     for (int i = 0; i < 4; ++i) sample += "Every reader noticed the little boat. ";
     sample.resize(sample.size() - 2);
     if (plan(sample) != std::vector<size_t>{6, 18} ||
         plan(sample, ReadingProfile::interactive) != std::vector<size_t>{6, 6, 6, 6} ||
-        plan(sample, ReadingProfile::narration) != std::vector<size_t>{18, 6})
+        plan(sample, ReadingProfile::narration) != std::vector<size_t>{24})
         throw std::runtime_error("Unexpected reading profile boundaries");
     for (auto profile : {ReadingProfile::adaptive, ReadingProfile::interactive, ReadingProfile::narration}) {
         auto sizes = plan(text, profile);
-        size_t words = 0;
-        for (auto size : sizes) words += size;
-        if (words != 708 || sizes.size() < 2 || sizes != plan(text, profile))
+        size_t count = 0;
+        for (auto size : sizes) count += size;
+        if (count != 708 || sizes.size() < 2 || sizes != plan(text, profile))
             throw std::runtime_error("Missing words or inconsistent plan in long Markdown");
     }
+    // Exercise the hard limit with a synthetic pronunciation, punctuation and both end tokens.
+    json_object_object_add(lexicon.get(), "longest", json_object_new_string(std::string(508, 'a').c_str()));
+    std::vector<size_t> lengths;
+    kitten::encode("Go. Longest! Go.", lexicon.get(), vocab.get(),
+                   [&](const kitten::Tokens& chunk) { lengths.push_back(chunk.ids.size()); });
+    if (lengths.size() != 3 || lengths[1] != 512) throw std::runtime_error("Incorrect token limit accounting");
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

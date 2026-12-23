@@ -20,9 +20,11 @@ Choose a profile after the WAV path and before the text, `--file` or `-`:
 
 - `adaptive` (default) starts with a short chunk, then uses longer chunks for the rest of the document.
 - `interactive` keeps chunks short throughout, so a reader can receive audio and timings more frequently.
-- `narration` uses the original, longer chunks from the start. Try it for a recording with fewer pauses between chunks.
+- `narration` uses longer chunks from the start. Try it for a recording with fewer pauses between chunks.
 
-Profiles change where the engine splits text. The words and source ranges stay the same, but rhythm and sample timings can differ. A normalized amount like `$12.50` stays together even when it exceeds a short chunk's target. The CLI publishes the WAV when synthesis finishes. For playback as chunks arrive, use the [streaming API](embedding.md#stream-long-documents).
+The engine looks for paragraph and sentence breaks, then clause punctuation such as commas or semicolons. It can keep a short ending with the previous sentence. That can delay the first audio for a short passage. Profiles preserve words and source ranges, but rhythm and sample timings can differ. A normalized amount like `$12.50` stays together even when it exceeds a short chunk's target.
+
+The CLI publishes the WAV when synthesis finishes. For playback as chunks arrive, use the [streaming API](embedding.md#stream-long-documents).
 
 ## Voices
 

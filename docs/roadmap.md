@@ -15,7 +15,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Preserve word starts at chunk joins. Detect leading silence from the waveform, keep a short lead-in and adjust sample ranges after trimming. Check all 11 voices and compare `stream` with `speak` across joins.
 - [x] Listen for clipped syllables at chunk joins across all 11 voices. Include Otis at 1× starting a new chunk with “Every reader noticed.”
 - [x] Support randomized [blind A/B listening reviews](CONTRIBUTING.md#blind-ab-comparisons) with a separate local answer key and anonymous sample labels.
-- [ ] Follow up on the first listening review: retest “without” in complete sentences, check voice consistency across joins and compare pause lengths with identical surrounding speech.
+- [x] Follow up on the first listening review: retest “without” in complete sentences, check voice consistency across joins and compare pause lengths with identical surrounding speech.
 
 - [x] Read `hel**lo**` as one word while retaining its original byte range.
 - [x] Decode numeric and named HTML entities in Markdown, including `&#65;` and `&eacute;`.
@@ -31,7 +31,8 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 ## P1 · Interactive reading and narration
 
 - [x] Offer interactive, narration and adaptive profiles. Default to adaptive: start with a short phrase, then plan longer chunks. Use the same deterministic plan for `stream` and `speak` with identical settings.
-- [ ] Prefer paragraph, sentence and clause boundaries before falling back to words. Merge short chunks within the 512-token limit, including padding. Measure time to first audio and listen to long sentences split across chunks.
+- [x] Prefer paragraph, sentence and clause boundaries before falling back to words. Merge short endings within the 512-token limit, including padding. Measure time to first audio.
+- [ ] Compare long sentences and short endings in a blind listening test against the previous planner.
 - [ ] Support cooperative cancellation. Measure stop latency, prevent further callbacks after cancellation completes and verify that the loaded engine can be reused.
 - [ ] Resume from a UTF-8 byte offset with configurable word, sentence or paragraph boundaries. Preserve Markdown context and treat a click inside `$12.50` as a selection of the whole amount.
 - [ ] Test click-to-seek and synchronized highlighting in a screen reader using the engine's source ranges. Let the application buffer playback, replay cached audio and prioritize synthesis at the new position.

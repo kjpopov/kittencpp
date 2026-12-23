@@ -239,6 +239,7 @@ struct Unit {
     size_t begin, end;
     std::string phones;
     char punctuation = 0;
+    bool block_end = false;
 };
 
 #ifdef KITTEN_GRAMMAR_DIR
@@ -407,8 +408,43 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
             if (mark) emit(Unit{0, 0, {}, mark});
         }
         finish_word();
-        if (run.pause) emit(Unit{0, 0, {}, run.pause});
+        if (run.pause) emit(Unit{0, 0, {}, run.pause, run.pause == '.'});
     }
+}
+
+struct WordTokens {
+    size_t begin, end;
+    std::vector<int64_t> ids;
+    char mark = 0;
+    bool block_end = false;
+
+    // Each word needs a space or, for the first word, the initial padding token.
+    size_t cost() const { return 1 + ids.size() + (mark ? 1U : 0U); }
+};
+
+struct Budget {
+    size_t sentence, target, min_tail;
+};
+constexpr Budget interactive{36, 104, 24}, narration{110, 240, 48};
+
+// Look ahead by one short phrase so a closing sentence can stay with its
+// predecessor. Only split at a clause or word when the whole passage won't fit.
+size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budget) {
+    size_t used = 0, sentence = 0, clause = 0, fallback = 0;
+    for (size_t i = 0; i < words.size(); ++i) {
+        const auto& word = words[i];
+        used += word.cost();
+        if (used > budget.target || total - used < budget.min_tail) break;
+        fallback = i + 1;
+        if (used >= budget.sentence && word.block_end) return fallback;
+        if (used >= budget.sentence && !sentence && ".!?"sv.find(word.mark) != string_view::npos) sentence = fallback;
+        if (used >= budget.min_tail && word.mark) clause = fallback;
+    }
+    if (sentence) return sentence;
+    if (total <= budget.target) return words.size();
+    if (clause) return clause;
+    // One indivisible pronunciation can exceed the target on its own.
+    return std::max(size_t{1}, fallback);
 }
 } // namespace
 
@@ -417,15 +453,9 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
-    // Count the initial padding token. Leave space for punctuation and two
-    // final tokens even when a single pronunciation exceeds the target.
-    struct Budget {
-        size_t sentence, target;
-    };
-    constexpr Budget interactive{36, 104}, narration{110, 240};
     auto budget = profile == ReadingProfile::narration ? narration : interactive;
-    Tokens chunk;
-    bool spoken = false;
+    std::vector<WordTokens> pending;
+    size_t total = 0;
     auto id = [&](string_view symbol) {
         auto* entry = json_object_object_get(vocab, std::string(symbol).c_str());
         if (!json_object_is_type(entry, json_type_int) || json_object_get_int(entry) < 1 ||
@@ -434,25 +464,32 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         return json_object_get_int64(entry);
     };
     auto flush = [&] {
-        if (chunk.spans.empty()) return;
+        const auto count = choose_break(pending, total, budget);
+        Tokens chunk;
+        for (const auto& word : std::span(pending).first(count)) {
+            if (!chunk.spans.empty()) chunk.ids.push_back(id(" "));
+            const auto first = chunk.ids.size();
+            chunk.ids.insert(chunk.ids.end(), word.ids.begin(), word.ids.end());
+            chunk.spans.push_back({first, chunk.ids.size(), word.begin, word.end});
+            if (word.mark) chunk.ids.push_back(id(string_view(&word.mark, 1)));
+            total -= word.cost();
+        }
+        pending.erase(pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(count));
         chunk.ids.insert(chunk.ids.end(), {10, 0});
         emit(chunk);
         if (profile == ReadingProfile::adaptive) budget = narration;
-        spoken = true;
-        chunk = Tokens{};
-    };
-    char mark = 0;
-    auto punctuate = [&] {
-        if (mark && !chunk.spans.empty()) chunk.ids.push_back(id(string_view(&mark, 1)));
-        if (mark && ".!?"sv.find(mark) != string_view::npos && chunk.ids.size() >= budget.sentence) flush();
-        mark = 0;
     };
     scan(text, lexicon, [&](const Unit& unit) {
         if (unit.punctuation) {
-            if (!mark || ",;:"sv.find(mark) != string_view::npos) mark = unit.punctuation;
+            if (pending.empty()) return;
+            auto& word = pending.back();
+            if (!word.mark) ++total;
+            if (!word.mark || ",;:"sv.find(word.mark) != string_view::npos) word.mark = unit.punctuation;
+            word.block_end |= unit.block_end;
             return;
         }
-        punctuate();
+        // Wait for all punctuation on the preceding word before choosing a break.
+        while (total >= budget.target + budget.min_tail) flush();
         std::vector<int64_t> ids;
         for (size_t i = 0; i < unit.phones.size();) {
             const auto start = i++;
@@ -460,14 +497,10 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
             ids.push_back(id(string_view(unit.phones).substr(start, i - start)));
         }
         if (ids.empty() || ids.size() > 508) throw std::runtime_error("Invalid pronunciation length");
-        if (chunk.ids.size() + ids.size() + 1 > budget.target) flush();
-        if (!chunk.spans.empty()) chunk.ids.push_back(id(" "));
-        auto first = chunk.ids.size();
-        chunk.ids.insert(chunk.ids.end(), ids.begin(), ids.end());
-        chunk.spans.push_back({first, chunk.ids.size(), unit.begin, unit.end});
+        pending.push_back({unit.begin, unit.end, std::move(ids)});
+        total += pending.back().cost();
     });
-    punctuate();
-    flush();
-    if (!spoken) throw std::runtime_error("No speakable English text in input");
+    if (pending.empty()) throw std::runtime_error("No speakable English text in input");
+    while (!pending.empty()) flush();
 }
 } // namespace kitten

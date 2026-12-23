@@ -27,7 +27,9 @@ engine.stream(text, "danny", 1.0f, callback, kitten::ReadingProfile::interactive
 auto recording = engine.speak(text, "danny", 1.0f, kitten::ReadingProfile::narration);
 ```
 
-Each call plans the same chunk boundaries for the same document and profile, independent of callback timing. Interactive mode looks for a sentence end after 36 tokens and aims to stay within 104 tokens. Narration uses 110 and 240 respectively. Adaptive switches from interactive to narration after the first chunk. A single long pronunciation can exceed those targets; the 512-token model limit includes padding.
+Each call plans the same chunk boundaries for the same document and profile, independent of callback timing. Interactive mode looks for a Markdown block or sentence end after 36 tokens and aims to stay within 104 tokens. Narration uses 110 and 240 respectively. Adaptive switches from interactive to narration after the first chunk.
+
+The planner looks ahead to avoid leaving fewer than 24 tokens (interactive) or 48 tokens (narration) at the end. If the passage exceeds the target without a suitable block or sentence break, the planner tries clause punctuation, then a word boundary. A single long pronunciation can exceed the target; the 512-token model limit includes padding.
 
 After the first chunk, the engine checks the waveform for speech inside the model's predicted leading silence. It keeps a 25 ms lead-in when available and moves the first highlight to the frame containing the early sound. Use the timings returned with each recording: small variations in the waveform can change how much padding is trimmed.
 
