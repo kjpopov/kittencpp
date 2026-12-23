@@ -20,6 +20,8 @@ for (const auto& word : speech.words) {
 
 Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.
 
+After the first chunk, the engine checks the waveform for speech inside the model's predicted leading silence. It keeps a 25 ms lead-in when available and moves the first highlight to the frame containing the early sound. Use the timings returned with each recording: small variations in the waveform can change how much padding is trimmed.
+
 ## Model details
 
 The model receives phoneme IDs, a 256-float voice vector selected by token count and a speed value (0.5–2). Each duration frame represents 600 samples at 24 kHz. The engine checks that the durations cover the raw waveform before trimming padding. Word ranges describe predicted timing; actual speech boundaries can differ.

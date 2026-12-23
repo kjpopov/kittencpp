@@ -12,7 +12,8 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ## P0 · Speech and document correctness
 
-- [ ] Preserve word starts at chunk joins. Detect leading silence from the waveform, keep a short lead-in and adjust sample ranges after trimming. Check all 11 voices, listen for clipped syllables and compare `stream` with `speak` across joins.
+- [x] Preserve word starts at chunk joins. Detect leading silence from the waveform, keep a short lead-in and adjust sample ranges after trimming. Check all 11 voices and compare `stream` with `speak` across joins.
+- [ ] Listen for clipped syllables at chunk joins across voices. Include Otis at 1× starting a new chunk with “Every reader noticed.”
 
 - [x] Read `hel**lo**` as one word while retaining its original byte range.
 - [x] Decode numeric and named HTML entities in Markdown, including `&#65;` and `&eacute;`.
