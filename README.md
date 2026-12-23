@@ -1,6 +1,7 @@
 # kittencpp
 
 [![CI](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml/badge.svg)](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml)
+[![Codecov coverage on main](https://codecov.io/gh/kjpopov/kittencpp/branch/main/graph/badge.svg)](https://app.codecov.io/gh/kjpopov/kittencpp)
 
 Experimental C++23 library and CLI for local speech synthesis with [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini). Reads English text and Markdown in chunks. Each ONNX Runtime call produces speech and per-token durations. Each word retains its source byte range and audio sample range for synchronized playback.
 
@@ -31,7 +32,11 @@ The [local recipe](recipes/kitten-text-processing/conanfile.py) verifies the sou
 
 ### Contributor checks
 
-Run `./check.sh` before pushing. It runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, and a second build with AddressSanitizer and UndefinedBehaviorSanitizer. Both builds run the English voice, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
+Run `./check.sh` before pushing. It runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, a build with AddressSanitizer and UndefinedBehaviorSanitizer, and an LLVM coverage build. Each build runs the English voice, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
+
+Run `./check.sh coverage` for just the coverage build and tests. The full and coverage checks need Clang and matching `llvm-cov` and `llvm-profdata` tools. Apple supplies these with the command line tools. On Ubuntu 24.04 install `clang llvm` and run `CC=clang CXX=clang++ ./check.sh` from a clean build directory. The summary and `build-check/coverage/lcov.info` cover `src/` and `include/`. Local runs never upload coverage.
+
+Linux Clang CI keeps the LCOV report as a `coverage` artifact for seven days. A separate job publishes it to [Codecov](https://app.codecov.io/gh/kjpopov/kittencpp) using GitHub OIDC. Pull requests from forks produce the artifact and skip the upload. The badge tracks the latest report on `main`.
 
 CI runs the full checks with Clang and a GCC release build on Linux. GitHub runs CodeQL on C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
 

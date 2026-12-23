@@ -68,12 +68,12 @@ configure() {
 }
 
 test_build() {
-    local dir="$work/$1" sanitize=$2
+    local dir="$work/$1" sanitize=$2 coverage=${3:-OFF}
     # Re-resolve the package after recipe changes, even if the old version is still cached.
     cmake -S . -B "$dir" -UKittenTextProcessing_DIR -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
         -DKITTEN_CONAN=ON -DCMAKE_TOOLCHAIN_FILE="$work/deps/conan_toolchain.cmake" \
         -DORT_ROOT="$work/$sdk" -DKITTEN_MODEL_DIR="$work/model" \
-        -DKITTEN_STRICT=ON -DKITTEN_SANITIZE="$sanitize"
+        -DKITTEN_STRICT=ON -DKITTEN_SANITIZE="$sanitize" -DKITTEN_COVERAGE="$coverage"
     cmake --build "$dir" --parallel 4
     if [[ "$sanitize" == ON && $(uname -s) == Linux ]]; then
         export ASAN_OPTIONS=detect_leaks=1
@@ -81,11 +81,36 @@ test_build() {
     ctest --test-dir "$dir" --output-on-failure --no-tests=error --timeout 180
 }
 
+coverage() {
+    local dir="$work/coverage" cov profdata
+    if [[ $(uname -s) == Darwin ]]; then
+        cov=$(xcrun --find llvm-cov)
+        profdata=$(xcrun --find llvm-profdata)
+    else
+        local version
+        version=$("${CXX:-clang++}" -dumpversion)
+        cov=$(command -v "llvm-cov-${version%%.*}" || command -v llvm-cov)
+        profdata=$(command -v "llvm-profdata-${version%%.*}" || command -v llvm-profdata)
+    fi
+    mkdir -p "$dir"
+    rm -f "$dir"/*.profraw "$dir/lcov.info"
+    LLVM_PROFILE_FILE="$dir/%m-%p.profraw" test_build coverage OFF ON
+    "$profdata" merge -sparse "$dir"/*.profraw -o "$dir/merged.profdata"
+    # All three executables link the same instrumented library. Only report our sources.
+    local args=("$dir/kittencpp" -object "$dir/kitten_test" -object "$dir/frontend_test"
+                -instr-profile="$dir/merged.profdata" -sources "$PWD/src" "$PWD/include")
+    "$cov" report "${args[@]}"
+    "$cov" export -format=lcov "${args[@]}" > "$dir/lcov.info"
+    grep -q '^DA:' "$dir/lcov.info"
+}
+
 case "${1:-all}" in
     all) lint; assets; configure; test_build release OFF
         uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.cpp
-        test_build sanitize ON ;;
+        test_build sanitize ON
+        coverage ;;
     release) assets; configure; test_build release OFF ;;
+    coverage) assets; configure; coverage ;;
     offline) offline=1; assets; configure; test_build release OFF ;;
-    *) echo 'Usage: ./check.sh [all|release|offline]' >&2; exit 2 ;;
+    *) echo 'Usage: ./check.sh [all|release|coverage|offline]' >&2; exit 2 ;;
 esac

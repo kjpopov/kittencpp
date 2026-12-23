@@ -41,6 +41,7 @@ Keep the existing positional CLI working as commands are added.
 ## P1 · Quality and performance
 
 - [x] Lock Conan dependencies and share build, lint, dependency and sanitizer checks between local development and CI.
+- [x] Generate LLVM coverage for the library and CLI, publish Linux reports to Codecov and link the dashboard from the README badge.
 - [ ] Build a small regression corpus for pronunciation, skipped words, long silences and timestamp drift against aligned speech.
 - [ ] `benchmark`: add `--repeat`, `--tokens-only` and JSON diagnostics via `--report`. Record model load, time to first audio, normalization, phonemization and inference times, peak memory, audio duration, real-time factor, chunk sizes and longest silence.
 - [ ] Compare INT8 and INT4 Mini on the same hardware, voices and documents. Publish quality samples, model size, speed and memory results.
