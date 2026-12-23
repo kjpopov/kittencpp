@@ -78,43 +78,64 @@ public:
 } // namespace
 
 int main(int argc, char** argv) try {
-    const bool file = argc == 6 && std::string_view(argv[4]) == "--file";
-    if (!file && (argc != 5 || std::string_view(argv[4]) == "--file")) {
-        std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav ('Text to speak.' | --file INPUT.md | -)\n";
+    auto usage = [] {
+        std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav [--profile adaptive|interactive|narration] "
+                     "('Text to speak.' | --file INPUT.md | -)\n";
         return 2;
+    };
+    int input = 4;
+    auto profile = kitten::ReadingProfile::adaptive;
+    if (argc > input && std::string_view(argv[input]) == "--profile") {
+        if (argc < input + 3) return usage();
+        const std::string_view name(argv[input + 1]);
+        if (name == "interactive")
+            profile = kitten::ReadingProfile::interactive;
+        else if (name == "narration")
+            profile = kitten::ReadingProfile::narration;
+        else if (name != "adaptive")
+            return usage();
+        input += 2;
     }
+    if (argc <= input) return usage();
+    const std::string_view arg(argv[input]);
+    const bool file = arg == "--file";
+    if (arg == "--profile" || argc != input + (file ? 2 : 1)) return usage();
     // A closed pipe must unwind Wave normally, so its temporary file is removed.
     if (std::signal(SIGPIPE, SIG_IGN) == SIG_ERR) throw std::runtime_error("Cannot configure output streams");
     // mkstemp can otherwise reuse a closed standard descriptor for the WAV.
     if (fcntl(STDOUT_FILENO, F_GETFD) < 0) throw std::runtime_error("Cannot write timings to stdout");
     if (fcntl(STDERR_FILENO, F_GETFD) < 0 && !std::freopen("/dev/null", "w", stderr)) return 1;
     std::string text;
-    if (file && std::string_view(argv[5]) != "-") {
-        if (std::filesystem::exists(argv[3]) && std::filesystem::equivalent(argv[3], argv[5]))
+    if (file && std::string_view(argv[input + 1]) != "-") {
+        const auto* path = argv[input + 1];
+        if (std::filesystem::exists(argv[3]) && std::filesystem::equivalent(argv[3], path))
             throw std::runtime_error("Choose a different WAV path from the input document");
-        std::ifstream in(argv[5], std::ios::binary);
-        if (!in) throw std::runtime_error("Cannot open input document: " + std::string(argv[5]));
+        std::ifstream in(path, std::ios::binary);
+        if (!in) throw std::runtime_error("Cannot open input document: " + std::string(path));
         text = read_text(in);
-    } else if (file || std::string_view(argv[4]) == "-")
+    } else if (file || arg == "-")
         text = read_text(std::cin);
     else
-        text = argv[4];
+        text = arg;
     Wave wav(argv[3]);
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
     kitten::Engine engine(argv[1]);
     auto ready = clock::now();
     size_t samples = 0, chunks = 0;
-    engine.stream(text, argv[2], 1.f, [&](kitten::Speech&& speech) {
-        wav.append(speech.samples);
-        if (!chunks++) std::cout << "word\tbegin_byte\tend_byte\tbegin_sample\tend_sample\n";
-        for (const auto& word : speech.words)
-            std::cout << word.text << '\t' << word.begin_byte << '\t' << word.end_byte << '\t'
-                      << samples + word.begin_sample << '\t' << samples + word.end_sample << '\n';
-        if (!std::cout.flush() || std::ferror(stdout)) throw std::runtime_error("Cannot write timings to stdout");
-        samples += speech.samples.size();
-        std::cerr << "Chunks: " << chunks << ", audio: " << double(samples) / kitten::sample_rate << " s\n";
-    });
+    engine.stream(
+        text, argv[2], 1.f,
+        [&](kitten::Speech&& speech) {
+            wav.append(speech.samples);
+            if (!chunks++) std::cout << "word\tbegin_byte\tend_byte\tbegin_sample\tend_sample\n";
+            for (const auto& word : speech.words)
+                std::cout << word.text << '\t' << word.begin_byte << '\t' << word.end_byte << '\t'
+                          << samples + word.begin_sample << '\t' << samples + word.end_sample << '\n';
+            if (!std::cout.flush() || std::ferror(stdout)) throw std::runtime_error("Cannot write timings to stdout");
+            samples += speech.samples.size();
+            std::cerr << "Chunks: " << chunks << ", audio: " << double(samples) / kitten::sample_rate << " s\n";
+        },
+        profile);
     wav.finish(argv[3]);
     auto done = clock::now();
     std::cerr << "Load: " << std::chrono::duration<double>(ready - start).count()

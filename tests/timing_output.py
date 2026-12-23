@@ -39,13 +39,18 @@ with tempfile.TemporaryDirectory() as directory:
         "would continue through the coming winter season without further delay. Benchmark."
     )
     result = subprocess.run(
-        [sys.argv[1], sys.argv[2], "eleanor", wav, text],
+        [sys.argv[1], sys.argv[2], "eleanor", wav, "--profile", "narration", text],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=True,
     )
     if b" s\nBenchmark\t" not in result.stdout or b" s\nLoad: " not in result.stdout:
         raise RuntimeError(f"expected separate progress and timing lines: {result.stdout!r}")
+    original = wav.read_bytes()
+    for args in [["--profile"], ["--profile", "interactive"], ["--profile", "unknown", text]]:
+        result = subprocess.run([sys.argv[1], sys.argv[2], "eleanor", wav, *args], capture_output=True)
+        if result.returncode != 2 or wav.read_bytes() != original:
+            raise RuntimeError(f"invalid profile arguments accepted: {args}")
 
 # Diagnostics must never end up inside the audio if descriptor 2 was closed.
 with tempfile.TemporaryDirectory() as directory:

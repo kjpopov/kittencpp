@@ -23,13 +23,18 @@ struct Speech {
     std::vector<Word> words;
 };
 
+// Adaptive uses the interactive budget once, then switches to narration.
+enum class ReadingProfile { adaptive, interactive, narration };
+
 class Engine {
 public:
     explicit Engine(const std::filesystem::path& model_dir);
     ~Engine();
-    Speech speak(std::string_view text, std::string_view voice = "eleanor", float speed = 1.f);
+    Speech speak(std::string_view text, std::string_view voice = "eleanor", float speed = 1.f,
+                 ReadingProfile profile = ReadingProfile::adaptive);
     // Each chunk has document-relative byte offsets and chunk-relative sample offsets.
-    void stream(std::string_view text, std::string_view voice, float speed, const std::function<void(Speech&&)>& emit);
+    void stream(std::string_view text, std::string_view voice, float speed, const std::function<void(Speech&&)>& emit,
+                ReadingProfile profile = ReadingProfile::adaptive);
 
 private:
     struct Impl;

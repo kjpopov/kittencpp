@@ -10,6 +10,20 @@ After [building kittencpp](build.md), run these examples from the repository roo
 
 Use `-` to read from stdin. Redirect stdout to `/dev/null` if you only want the recording.
 
+## Reading profiles
+
+Choose a profile after the WAV path and before the text, `--file` or `-`:
+
+```sh
+./build-check/release/kittencpp build-check/model danny article.wav --profile narration --file article.md > article.tsv
+```
+
+- `adaptive` (default) starts with a short chunk, then uses longer chunks for the rest of the document.
+- `interactive` keeps chunks short throughout, so a reader can receive audio and timings more frequently.
+- `narration` uses the original, longer chunks from the start. Try it for a recording with fewer pauses between chunks.
+
+Profiles change where the engine splits text. The words and source ranges stay the same, but rhythm and sample timings can differ. A normalized amount like `$12.50` stays together even when it exceeds a short chunk's target. The CLI publishes the WAV when synthesis finishes. For playback as chunks arrive, use the [streaming API](embedding.md#stream-long-documents).
+
 ## Voices
 
 Replace `eleanor` with any of the 11 English voices: `eleanor`, `martha`, `serena`, `iris`, `grace`, `edith`, `diana`, `otis`, `vincent`, `max`, `danny`.

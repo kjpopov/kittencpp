@@ -93,19 +93,41 @@ int main(int argc, char** argv) try {
     text += "| Test | Results |\n|---|---|\n| `foo` | 3.10 |\n\n";
     for (int i = 0; i < 400; ++i) text += "word ";
     text += std::string(128, 'w');
-    size_t cursor = 0, words = 0, chunks = 0;
-    kitten::encode(text, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
-        if (chunk.ids.size() > 512 || chunk.spans.empty()) throw std::runtime_error("Invalid chunk");
-        ++chunks;
-        for (auto span : chunk.spans) {
-            if (span.begin_byte < cursor || span.end_byte > text.size() || span.begin_byte >= span.end_byte ||
-                span.first >= span.last || span.last > chunk.ids.size() - 2)
-                throw std::runtime_error("Invalid source range");
-            cursor = span.end_byte;
-            ++words;
-        }
-    });
-    if (words != 708 || chunks < 2 || cursor != text.size()) throw std::runtime_error("Missing words in long Markdown");
+    using kitten::ReadingProfile;
+    auto plan = [&](std::string_view input, ReadingProfile profile = ReadingProfile::adaptive) {
+        std::vector<size_t> sizes;
+        size_t cursor = 0;
+        kitten::encode(
+            input, lexicon.get(), vocab.get(),
+            [&](const kitten::Tokens& chunk) {
+                if (chunk.ids.size() > 512 || chunk.spans.empty()) throw std::runtime_error("Invalid chunk");
+                sizes.push_back(chunk.spans.size());
+                for (auto span : chunk.spans) {
+                    if (span.begin_byte < cursor || span.end_byte > input.size() || span.begin_byte >= span.end_byte ||
+                        span.first >= span.last || span.last > chunk.ids.size() - 2)
+                        throw std::runtime_error("Invalid source range");
+                    cursor = span.end_byte;
+                }
+            },
+            profile);
+        if (cursor != input.size()) throw std::runtime_error("Missing final word");
+        return sizes;
+    };
+    // Four sentences of six words. The short budget fits one sentence, the long one fits three.
+    std::string sample;
+    for (int i = 0; i < 4; ++i) sample += "Every reader noticed the little boat. ";
+    sample.resize(sample.size() - 2);
+    if (plan(sample) != std::vector<size_t>{6, 18} ||
+        plan(sample, ReadingProfile::interactive) != std::vector<size_t>{6, 6, 6, 6} ||
+        plan(sample, ReadingProfile::narration) != std::vector<size_t>{18, 6})
+        throw std::runtime_error("Unexpected reading profile boundaries");
+    for (auto profile : {ReadingProfile::adaptive, ReadingProfile::interactive, ReadingProfile::narration}) {
+        auto sizes = plan(text, profile);
+        size_t words = 0;
+        for (auto size : sizes) words += size;
+        if (words != 708 || sizes.size() < 2 || sizes != plan(text, profile))
+            throw std::runtime_error("Missing words or inconsistent plan in long Markdown");
+    }
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;
