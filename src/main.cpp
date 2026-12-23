@@ -1,7 +1,9 @@
 #include "kitten.hpp"
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdio>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <unistd.h>
@@ -81,6 +83,11 @@ int main(int argc, char** argv) try {
         std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav ('Text to speak.' | --file INPUT.md | -)\n";
         return 2;
     }
+    // A closed pipe must unwind Wave normally, so its temporary file is removed.
+    if (std::signal(SIGPIPE, SIG_IGN) == SIG_ERR) throw std::runtime_error("Cannot configure output streams");
+    // mkstemp can otherwise reuse a closed standard descriptor for the WAV.
+    if (fcntl(STDOUT_FILENO, F_GETFD) < 0) throw std::runtime_error("Cannot write timings to stdout");
+    if (fcntl(STDERR_FILENO, F_GETFD) < 0 && !std::freopen("/dev/null", "w", stderr)) return 1;
     std::string text;
     if (file && std::string_view(argv[5]) != "-") {
         if (std::filesystem::exists(argv[3]) && std::filesystem::equivalent(argv[3], argv[5]))
@@ -104,6 +111,10 @@ int main(int argc, char** argv) try {
         for (const auto& word : speech.words)
             std::cout << word.text << '\t' << word.begin_byte << '\t' << word.end_byte << '\t'
                       << samples + word.begin_sample << '\t' << samples + word.end_sample << '\n';
+        if (!std::cout.flush() || std::ferror(stdout)) {
+            if (chunks > 1) std::cerr << '\n';
+            throw std::runtime_error("Cannot write timings to stdout");
+        }
         samples += speech.samples.size();
         std::cerr << "\rChunks: " << chunks << ", audio: " << double(samples) / kitten::sample_rate << " s";
     });

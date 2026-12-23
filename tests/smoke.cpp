@@ -63,6 +63,23 @@ int main(int argc, char** argv) try {
         last_byte = w.end_byte;
         last_sample = w.end_sample;
     }
+    size_t chunks = 0, samples = 0, words = 0;
+    engine.stream(document, "eleanor", 1.f, [&](kitten::Speech&& chunk) {
+        require(!chunk.words.empty(), "Empty stream chunk");
+        for (const auto& word : chunk.words) {
+            require(words < spoken.words.size(), "Extra word in stream");
+            const auto& full = spoken.words[words++];
+            require(word.text == full.text && word.begin_byte == full.begin_byte && word.end_byte == full.end_byte,
+                    "Stream source range differs from speak");
+            require(word.end_sample <= chunk.samples.size() && samples + word.begin_sample == full.begin_sample &&
+                        samples + word.end_sample == full.end_sample,
+                    "Stream timing differs from speak");
+        }
+        samples += chunk.samples.size();
+        ++chunks;
+    });
+    require(chunks >= 2, "Expected multiple stream chunks");
+    require(words == spoken.words.size() && samples == spoken.samples.size(), "Stream length differs from speak");
     std::string long_text(kitten::max_input_bytes + 1, 'x');
     for (const auto& [input, voice, speed] :
          {std::tuple{long_text, "eleanor", 1.f}, std::tuple{std::string("Hello"), "missing", 1.f},
