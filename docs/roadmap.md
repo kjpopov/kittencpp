@@ -4,7 +4,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ## Working today
 
-- [x] Native C++20 inference with Kitten TTS 2 Mini and all 11 English voices.
+- [x] Native C++23 inference with Kitten TTS 2 Mini and all 11 English voices.
 - [x] Markdown, file and stdin input, basic number reading, compound splitting and spelling fallback.
 - [x] Automatic chunking, streaming audio, WAV output and word timings tied to the original document.
 
@@ -25,6 +25,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ## Quality and performance
 
+- [x] Lock Conan dependencies and share build, lint, dependency and sanitizer checks between local development and CI.
 - [ ] Build a small regression corpus for pronunciation, skipped words, long silences and timestamp drift against aligned speech.
 - [ ] Benchmark startup, first audio, peak memory and real-time speed. Compare INT8 and INT4 model quality and performance.
 - [ ] Test long documents, malformed input and interrupted writes in CI, including sanitizer builds.
@@ -35,4 +36,5 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [ ] Try streaming playback and synchronized highlighting in a screen reader.
 - [ ] Evaluate additional Kitten language packs and their pronunciation requirements.
 - [ ] Verify Linux and Windows builds alongside macOS. Publish installation instructions and release binaries.
-- [ ] Choose a project license and document third-party notices before the first release.
+- [x] Choose a project license: MIT or Apache-2.0, at your option.
+- [ ] Include both license texts and document third-party notices before the first release.

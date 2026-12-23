@@ -42,11 +42,13 @@ Voice read_style(zip_t* archive, std::string_view name, size_t tokens) {
     std::vector<char> buffer(size);
     if (!file || zip_fread(file.get(), buffer.data(), size) != size) throw runtime_error("Cannot read voice data");
     constexpr auto expected = "\x93NUMPY\x01\x00v\x00{'descr': '<f4', 'fortran_order': False, 'shape': (510, 256), }"sv;
-    if (!std::string_view(buffer.data(), header_size).starts_with(expected)) throw runtime_error("Unsupported NPY format");
+    if (!std::string_view(buffer.data(), header_size).starts_with(expected))
+        throw runtime_error("Unsupported NPY format");
     Voice style;
     const size_t row = std::min(tokens - 1, rows - 1);
     std::memcpy(style.data(), buffer.data() + header_size + row * sizeof(Voice), sizeof(Voice));
-    for (float value : style) if (!std::isfinite(value)) throw runtime_error("Invalid style vector");
+    for (float value : style)
+        if (!std::isfinite(value)) throw runtime_error("Invalid style vector");
     return style;
 }
 
@@ -109,20 +111,20 @@ void Engine::stream(std::string_view text, std::string_view voice, float speed,
     });
 }
 
-Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed, bool first_chunk) {
+Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed,
+                            bool first_chunk) {
     auto style = read_style(voices.get(), voice, tokens.ids.size());
     auto cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     const int64_t ids_shape[]{1, static_cast<int64_t>(tokens.ids.size())}, style_shape[]{1, 256}, speed_shape[]{1};
-    Ort::Value inputs[]{
-        Ort::Value::CreateTensor(cpu, tokens.ids.data(), tokens.ids.size(), ids_shape, 2),
-        Ort::Value::CreateTensor(cpu, style.data(), style.size(), style_shape, 2),
-        Ort::Value::CreateTensor(cpu, &speed, 1, speed_shape, 1)};
+    Ort::Value inputs[]{Ort::Value::CreateTensor(cpu, tokens.ids.data(), tokens.ids.size(), ids_shape, 2),
+                        Ort::Value::CreateTensor(cpu, style.data(), style.size(), style_shape, 2),
+                        Ort::Value::CreateTensor(cpu, &speed, 1, speed_shape, 1)};
     const char* names[]{"input_ids", "style", "speed"};
     const char* outputs[]{"waveform", "durations"};
     auto result = session.Run(Ort::RunOptions{}, names, inputs, 3, outputs, 2);
     auto info = result[0].GetTensorTypeAndShapeInfo();
     auto n = info.GetElementCount();
-    if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || n == 0 || n > sample_rate * 180)
+    if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || n == 0 || n > size_t{sample_rate} * 180)
         throw runtime_error("Invalid waveform");
     auto pos = offsets(result[1], tokens.ids.size(), n);
     // Keep initial silence only once; preserve a frame of padding at each join.
@@ -143,7 +145,8 @@ Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_v
         speech.samples[n - i - 1] *= gain;
     }
     for (auto [first, last, begin, end] : tokens.spans)
-        speech.words.push_back({std::string(text.substr(begin, end - begin)), begin, end, pos[first] - lead, pos[last] - lead});
+        speech.words.push_back(
+            {std::string(text.substr(begin, end - begin)), begin, end, pos[first] - lead, pos[last] - lead});
     return speech;
 }
 } // namespace kitten

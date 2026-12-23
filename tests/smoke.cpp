@@ -13,7 +13,8 @@ int main(int argc, char** argv) try {
     require(argc == 2, "Pass model directory");
     kitten::Engine engine(argv[1]);
     const std::string text = "  Hello,  world!";
-    for (auto voice : {"eleanor", "martha", "serena", "iris", "grace", "edith", "diana", "otis", "vincent", "max", "danny"}) {
+    for (auto voice :
+         {"eleanor", "martha", "serena", "iris", "grace", "edith", "diana", "otis", "vincent", "max", "danny"}) {
         auto result = engine.speak(text, voice);
         float peak = 0;
         for (float sample : result.samples) {
@@ -26,14 +27,19 @@ int main(int argc, char** argv) try {
         for (const auto& word : result.words) {
             require(text.substr(word.begin_byte, word.end_byte - word.begin_byte) == word.text, "Text mismatch");
             require(cursor <= word.begin_sample && word.begin_sample < word.end_sample &&
-                    word.end_sample <= result.samples.size(), "Invalid word timing");
+                        word.end_sample <= result.samples.size(),
+                    "Invalid word timing");
             cursor = word.end_sample;
         }
         require(result.words[0].text == "Hello" && result.words[1].text == "world", "Unexpected tokenization");
         std::cout << voice << ": " << result.samples.size() << " samples\n";
     }
     for (std::string bad : {"", "...", "✅", "```\nhello\n```"}) {
-        try { engine.speak(bad); } catch (const std::runtime_error&) { continue; }
+        try {
+            engine.speak(bad);
+        } catch (const std::runtime_error&) {
+            continue;
+        }
         throw std::runtime_error("Unexpectedly accepted: " + bad);
     }
     std::string article = "# Englishonly — café ✅\n\n[Hello](https://example.org) **world** `abcxyzzy` 65%\n\n"
@@ -46,7 +52,7 @@ int main(int argc, char** argv) try {
     for (size_t i = 0; i < spoken.words.size(); ++i) {
         auto& w = spoken.words[i];
         require(w.text == expected[i % expected.size()] && w.begin_byte >= last_byte &&
-                document.substr(w.begin_byte, w.end_byte - w.begin_byte) == w.text,
+                    document.substr(w.begin_byte, w.end_byte - w.begin_byte) == w.text,
                 "Markdown byte offset mismatch");
         require(last_sample <= w.begin_sample && w.begin_sample < w.end_sample && w.end_sample <= spoken.samples.size(),
                 "Invalid document timing across chunks");
@@ -54,10 +60,14 @@ int main(int argc, char** argv) try {
         last_sample = w.end_sample;
     }
     std::string long_text(kitten::max_input_bytes + 1, 'x');
-    for (auto [input, voice, speed] : {std::tuple{long_text, "eleanor", 1.f},
-                                       std::tuple{std::string("Hello"), "missing", 1.f},
-                                       std::tuple{std::string("Hello"), "eleanor", 0.f}}) {
-        try { engine.speak(input, voice, speed); } catch (const std::runtime_error&) { continue; }
+    for (const auto& [input, voice, speed] :
+         {std::tuple{long_text, "eleanor", 1.f}, std::tuple{std::string("Hello"), "missing", 1.f},
+          std::tuple{std::string("Hello"), "eleanor", 0.f}}) {
+        try {
+            engine.speak(input, voice, speed);
+        } catch (const std::runtime_error&) {
+            continue;
+        }
         throw std::runtime_error("Expected input error");
     }
 } catch (const std::exception& e) {

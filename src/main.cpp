@@ -9,7 +9,7 @@
 namespace {
 std::string read_text(std::istream& input) {
     std::string text(kitten::max_input_bytes + 1, '\0');
-    input.read(text.data(), text.size());
+    input.read(text.data(), static_cast<std::streamsize>(text.size()));
     if (input.bad() || (input.fail() && !input.eof())) throw std::runtime_error("Cannot read input");
     text.resize(input.gcount());
     if (text.size() > kitten::max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
@@ -19,23 +19,35 @@ std::string read_text(std::istream& input) {
 // Publish the WAV only after a successful final header update.
 class Wave {
     std::string temp;
-    std::unique_ptr<FILE, decltype(&std::fclose)> out{nullptr, std::fclose};
+    struct CloseFile {
+        void operator()(FILE* file) const noexcept { std::fclose(file); }
+    };
+    std::unique_ptr<FILE, CloseFile> out;
     uint32_t bytes = 0;
+
 public:
     explicit Wave(const std::string& path) : temp(path + ".XXXXXX") {
         int fd = mkstemp(temp.data());
         if (fd < 0) throw std::runtime_error("Cannot create WAV beside " + path);
         out.reset(fdopen(fd, "wb"));
-        if (!out) { close(fd); std::remove(temp.c_str()); throw std::runtime_error("Cannot open WAV"); }
+        if (!out) {
+            close(fd);
+            std::remove(temp.c_str());
+            throw std::runtime_error("Cannot open WAV");
+        }
     }
-    ~Wave() { if (!temp.empty()) std::remove(temp.c_str()); }
+    ~Wave() {
+        if (!temp.empty()) std::remove(temp.c_str());
+    }
     void append(const std::vector<float>& samples) {
-        if (samples.size() > (UINT32_MAX - 36 - bytes) / 2) throw std::runtime_error("WAV exceeds 4 GiB; split the document");
+        if (samples.size() > (UINT32_MAX - 36 - bytes) / 2)
+            throw std::runtime_error("WAV exceeds 4 GiB; split the document");
         if (!bytes && std::fseek(out.get(), 44, SEEK_SET)) throw std::runtime_error("Cannot reserve WAV header");
         std::vector<int16_t> pcm;
         pcm.reserve(samples.size());
         for (float sample : samples) pcm.push_back(static_cast<int16_t>(std::lround(sample * 32767.f)));
-        if (std::fwrite(pcm.data(), 2, pcm.size(), out.get()) != pcm.size()) throw std::runtime_error("Cannot write WAV");
+        if (std::fwrite(pcm.data(), 2, pcm.size(), out.get()) != pcm.size())
+            throw std::runtime_error("Cannot write WAV");
         bytes += pcm.size() * 2;
     }
     void finish(const char* path) {
@@ -44,16 +56,24 @@ public:
             if (std::fwrite(&value, count, 1, out.get()) != 1) throw std::runtime_error("Cannot write WAV header");
         };
         // The voice pack and PCM writer both require a little-endian host.
-        std::fputs("RIFF", out.get()); write(36 + bytes);
-        std::fputs("WAVEfmt ", out.get()); write(16); write(1, 2); write(1, 2);
-        write(kitten::sample_rate); write(2 * kitten::sample_rate); write(2, 2); write(16, 2);
-        std::fputs("data", out.get()); write(bytes);
+        std::fputs("RIFF", out.get());
+        write(36 + bytes);
+        std::fputs("WAVEfmt ", out.get());
+        write(16);
+        write(1, 2);
+        write(1, 2);
+        write(kitten::sample_rate);
+        write(2 * kitten::sample_rate);
+        write(2, 2);
+        write(16, 2);
+        std::fputs("data", out.get());
+        write(bytes);
         if (std::ferror(out.get()) || std::fclose(out.release()) || std::rename(temp.c_str(), path))
             throw std::runtime_error("Cannot finalize WAV");
         temp.clear();
     }
 };
-}
+} // namespace
 
 int main(int argc, char** argv) try {
     const bool file = argc == 6 && std::string_view(argv[4]) == "--file";
@@ -68,8 +88,10 @@ int main(int argc, char** argv) try {
         std::ifstream in(argv[5], std::ios::binary);
         if (!in) throw std::runtime_error("Cannot open input document: " + std::string(argv[5]));
         text = read_text(in);
-    } else if (file || std::string_view(argv[4]) == "-") text = read_text(std::cin);
-    else text = argv[4];
+    } else if (file || std::string_view(argv[4]) == "-")
+        text = read_text(std::cin);
+    else
+        text = argv[4];
     Wave wav(argv[3]);
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
