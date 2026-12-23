@@ -156,31 +156,48 @@ struct Unit {
 };
 
 template <class Emit> void scan(string_view text, json_object* lexicon, Emit emit) {
+    constexpr size_t max_word_size = 32;
+    std::string word;
+    size_t begin = 0, end = 0, previous_end = 0;
+    auto finish_word = [&] {
+        if (word.empty()) return;
+        // An apostrophe belongs to the word only if another letter followed it.
+        if (word.back() == '\'') word.pop_back();
+        emit(Unit{begin, end, pronounce(lexicon, word)});
+        word.clear();
+    };
     for (auto [base, size, pause] : Markdown(text).slices) {
+        // MD4C omits emphasis markers between text slices. Only bridge those
+        // gaps: links, code delimiters and line breaks still separate words.
+        if (base < previous_end || text.substr(previous_end, base - previous_end).find_first_not_of("*_") != text.npos)
+            finish_word();
+        previous_end = base + size;
         const auto s = text.substr(base, size);
         for (size_t i = 0; i < size;) {
             const auto start = i;
             const auto rest = s.substr(i);
-            if (rest.starts_with("https://") || rest.starts_with("http://") || rest.starts_with("www.")) {
+            if ((i == 0 || word.empty()) &&
+                (rest.starts_with("https://") || rest.starts_with("http://") || rest.starts_with("www."))) {
+                finish_word();
                 i = s.find_first_of(" \t\n<>\"", i);
                 continue;
             }
             size_t width;
-            if (auto ch = fold(rest, width); ch >= 'a' && ch <= 'z') {
-                std::string word;
-                while (i < size && word.size() < 32) {
-                    char letter = fold(s.substr(i), width);
-                    if (letter == '\'') {
-                        size_t next;
-                        if (i + width == size || fold(s.substr(i + width), next) < 'a') break;
-                    } else if (letter < 'a' || letter > 'z')
-                        break;
-                    word += letter;
-                    i += width;
-                }
-                emit(Unit{base + start, base + i, pronounce(lexicon, word)});
+            const char ch = fold(rest, width);
+            if (ch >= 'a' && ch <= 'z') {
+                if (word.empty()) begin = base + i;
+                word += ch;
+                i += width;
+                end = base + i;
+                if (word.size() == max_word_size) finish_word();
                 continue;
             }
+            if (ch == '\'' && !word.empty() && word.back() != '\'' && word.size() + 1 < max_word_size) {
+                word += ch;
+                i += width;
+                continue;
+            }
+            finish_word();
             if (digit(s[i])) {
                 while (i < size && digit(s[i]) && i - start < 24) ++i;
                 auto phones = number(lexicon, s.substr(start, i - start));
@@ -222,8 +239,12 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
             if (!symbol.empty()) emit(Unit{base + start, base + i, pronounce(lexicon, symbol)});
             if (mark) emit(Unit{0, 0, {}, mark});
         }
-        if (pause) emit(Unit{0, 0, {}, pause});
+        if (pause) {
+            finish_word();
+            emit(Unit{0, 0, {}, pause});
+        }
     }
+    finish_word();
 }
 } // namespace
 

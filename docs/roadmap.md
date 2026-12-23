@@ -10,7 +10,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ## First fixes
 
-- [ ] Read `hel**lo**` as one word while retaining its original byte range.
+- [x] Read `hel**lo**` as one word while retaining its original byte range.
 - [ ] Decode numeric and named HTML entities in Markdown, including `&#65;` and `&eacute;`.
 - [ ] Preserve text after a literal ampersand in prose and inline code, e.g. `& hello;`.
 - [ ] Report timing output failures before replacing the destination WAV. Test with unwritable stdout.

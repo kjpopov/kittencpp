@@ -64,6 +64,8 @@ The CLI accepts up to 1 MiB of UTF-8 input and writes audio one chunk at a time.
 
 TSV ranges are zero-based and end-exclusive. Byte positions refer to the original document including Markdown syntax. Sample positions refer to the complete WAV. For example, `65%` has one timing row spanning the spoken phrase “sixty five percent.”
 
+Emphasis inside a word preserves its pronunciation and timing. `hel**lo**` is spoken as “hello” with one row covering bytes `[0, 7)`. The `word` column contains the original slice `hel**lo`, including the markers between the letters and excluding the closing markers.
+
 ## Embedding
 
 Link the `kitten` CMake target and include `kitten.hpp`. Reuse an engine across requests, calling it from one thread at a time.

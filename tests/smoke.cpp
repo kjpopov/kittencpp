@@ -42,9 +42,9 @@ int main(int argc, char** argv) try {
         }
         throw std::runtime_error("Unexpectedly accepted: " + bad);
     }
-    std::string article = "# Englishonly — café ✅\n\n[Hello](https://example.org) **world** `abcxyzzy` 65%\n\n"
+    std::string article = "# Englishonly — ca**fé** ✅\n\n[Hel**lo**](https://example.org) **world** `abcxyzzy` 65%\n\n"
                           "```cpp\nignored\n```\n\nIt’s nice.\n";
-    std::vector<std::string> expected{"Englishonly", "café", "Hello", "world", "abcxyzzy", "65%", "It’s", "nice"};
+    std::vector<std::string> expected{"Englishonly", "ca**fé", "Hel**lo", "world", "abcxyzzy", "65%", "It’s", "nice"};
     const auto document = article + article + article;
     auto spoken = engine.speak(document);
     require(spoken.words.size() == 3 * expected.size(), "Unexpected Markdown word count");
