@@ -1,12 +1,33 @@
 # kittencpp
 
-Experimental C++20 library and CLI for local speech synthesis with [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini). Reads English text and Markdown in chunks. Each ONNX Runtime call produces speech and per-token durations. Each word retains its source byte range and audio sample range for synchronized playback.
+[![CI](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml/badge.svg)](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml)
+
+Experimental C++23 library and CLI for local speech synthesis with [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini). Reads English text and Markdown in chunks. Each ONNX Runtime call produces speech and per-token durations. Each word retains its source byte range and audio sample range for synchronized playback.
 
 See the [roadmap](docs/roadmap.md) for planned work and the [contribution guide](AGENTS.md) for the pull request workflow.
 
 ## Build and run
 
-Tested on Apple Silicon with Apple Clang, CMake, pkg-config, json-c, libzip and the [ONNX Runtime 1.32.0 CPU SDK](https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0). Set `ORT_ROOT` to the extracted SDK containing `include/` and `lib/`.
+On Apple Silicon macOS or x86-64 Linux, install a C++23 compiler, CMake 3.20+, Make, Bash, curl, tar, shasum and [uv](https://docs.astral.sh/uv/getting-started/installation/). For example, on macOS install the Xcode command line tools and run `brew install cmake uv`. On Ubuntu 24.04 install `build-essential cmake curl libdigest-sha-perl` and uv.
+
+```sh
+./check.sh release
+./build-check/release/kittencpp build-check/model eleanor hello.wav 'Hello, world!' > words.tsv
+```
+
+The script uses uvx to run Conan 2 with a private build profile. `conan.lock` pins recipe revisions for MD4C, json-c, libzip and zlib. The script downloads the upstream ONNX Runtime 1.32.0 CPU SDK and model files separately, checks their SHA-256 hashes and keeps them under `build-check/`. A network connection is needed for setup. Inference runs locally. Delete `build-check/` to reset the build or change compilers.
+
+### Contributor checks
+
+Run `./check.sh` before pushing. It runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, and a second build with AddressSanitizer and UndefinedBehaviorSanitizer. Both builds run the English voice, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
+
+CI runs the full checks with Clang on Linux and Apple Clang on macOS, plus a GCC release build on Linux. GitHub runs CodeQL on C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
+
+To update dependencies, edit `conanfile.txt`, run `uvx conan@2.36.0 lock create . -pr:a "$PWD/build-check/profile" -s:a compiler.cppstd=23 --update --lockfile-out=conan.lock` after the initial build, review the lock diff and rerun `./check.sh`. Format sources with `uvx clang-format@23.1.8 -i include/*.hpp src/*.hpp src/*.cpp tests/*.cpp`.
+
+### Manual build with system libraries
+
+For a build without Conan, install pkg-config, json-c, libzip and the [ONNX Runtime 1.32.0 CPU SDK](https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0). Set `ORT_ROOT` to the extracted SDK containing `include/` and `lib/`.
 
 CMake downloads and checksum-verifies [MD4C 0.6.0](https://github.com/mity/md4c/tree/v0.6.0) on first configure. For offline builds, pass `-DFETCHCONTENT_SOURCE_DIR_MD4C=/absolute/path/to/md4c-0.6.0` pointing to the extracted source tree.
 
@@ -33,8 +54,8 @@ The CLI writes a mono 24 kHz PCM16 WAV, tab-separated word ranges to stdout, and
 ## Reading documents
 
 ```sh
-./build/kittencpp model eleanor article.wav --file article.md > article.tsv
-./build/kittencpp model danny notes.wav - < notes.md > notes.tsv
+./build-check/release/kittencpp build-check/model eleanor article.wav --file article.md > article.tsv
+./build-check/release/kittencpp build-check/model danny notes.wav - < notes.md > notes.tsv
 ```
 
 All input modes use the same Markdown parser. Headings, list items, table cells, link labels and inline code are spoken. Link destinations, fenced and indented code blocks, raw HTML blocks, and most standalone URLs are skipped. Unknown symbols such as emoji are ignored. A document with no speakable English text produces an error.

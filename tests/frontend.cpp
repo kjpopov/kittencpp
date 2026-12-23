@@ -1,7 +1,7 @@
 #include "frontend.hpp"
-#include <json-c/json.h>
 #include <filesystem>
 #include <iostream>
+#include <json-c/json.h>
 #include <memory>
 #include <stdexcept>
 
@@ -16,13 +16,13 @@ int main(int argc, char** argv) try {
     auto lexicon = load("g2p/cmu_misaki_us.json"), vocab = load("vocab.json");
     auto tokens = [&](std::string_view text) {
         std::vector<int64_t> ids;
-        kitten::encode(text, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
-            ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end());
-        });
+        kitten::encode(text, lexicon.get(), vocab.get(),
+                       [&](const kitten::Tokens& chunk) { ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end()); });
         return ids;
     };
     if (tokens("englishonly") != tokens("English only") || tokens("65%") != tokens("sixty five percent") ||
-        tokens("1.5×") != tokens("one point five times")) throw std::runtime_error("Normalization mismatch");
+        tokens("1.5×") != tokens("one point five times"))
+        throw std::runtime_error("Normalization mismatch");
     std::string text;
     for (int i = 0; i < 100; ++i) text += "# Hello!\n\n- **World** [link](https://example.org) ✅\n\n";
     text += "| Test | Results |\n|---|---|\n| `foo` | 3.10 |\n\n";
@@ -34,7 +34,8 @@ int main(int argc, char** argv) try {
         ++chunks;
         for (auto span : chunk.spans) {
             if (span.begin_byte < cursor || span.end_byte > text.size() || span.begin_byte >= span.end_byte ||
-                span.first >= span.last || span.last > chunk.ids.size() - 2) throw std::runtime_error("Invalid source range");
+                span.first >= span.last || span.last > chunk.ids.size() - 2)
+                throw std::runtime_error("Invalid source range");
             cursor = span.end_byte;
             ++words;
         }

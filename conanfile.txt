@@ -1,0 +1,16 @@
+[requires]
+json-c/0.18
+libzip/1.12.1
+md4c/0.6.0
+
+[options]
+libzip/*:crypto=False
+libzip/*:tools=False
+libzip/*:with_bzip2=False
+libzip/*:with_lzma=False
+libzip/*:with_zstd=False
+md4c/*:md2html=False
+
+[generators]
+CMakeDeps
+CMakeToolchain

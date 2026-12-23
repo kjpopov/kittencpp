@@ -1,10 +1,10 @@
 #include "frontend.hpp"
 #include "kitten.hpp"
-#include <json-c/json.h>
-#include <md4c.h>
 #include <algorithm>
 #include <array>
 #include <exception>
+#include <json-c/json.h>
+#include <md4c.h>
 #include <stdexcept>
 
 namespace kitten {
@@ -14,7 +14,10 @@ using std::string_view;
 
 // Capture source slices, never Markdown destinations or generated markup. Only
 // the parser runs inside C callbacks; inference happens after md_parse returns.
-struct Slice { size_t begin, size; char pause; };
+struct Slice {
+    size_t begin, size;
+    char pause;
+};
 struct Markdown {
     string_view source;
     std::vector<Slice> slices;
@@ -46,8 +49,12 @@ struct Markdown {
             // Inline code can also generate synthetic whitespace outside the source.
             const auto offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(md.source.data());
             if (offset > md.source.size() || len > md.source.size() - offset) return 0;
-            try { md.slices.push_back({offset, len, 0}); }
-            catch (...) { md.error = std::current_exception(); return 1; }
+            try {
+                md.slices.push_back({offset, len, 0});
+            } catch (...) {
+                md.error = std::current_exception();
+                return 1;
+            }
             return 0;
         };
         if (md_parse(text.data(), static_cast<MD_SIZE>(text.size()), &parser, this)) {
@@ -64,14 +71,17 @@ char fold(string_view s, size_t& width) {
     width = 1;
     const char c = s.front();
     if (c >= 'a' && c <= 'z') return c;
-    if (c >= 'A' && c <= 'Z') return c + ('a' - 'A');
+    if (c >= 'A' && c <= 'Z') return static_cast<char>(c + ('a' - 'A'));
     if (c == '\'') return c;
-    if (s.starts_with("’")) { width = 3; return '\''; }
+    if (s.starts_with("’")) {
+        width = 3;
+        return '\'';
+    }
     if (s.size() >= 2 && s[0] == '\xc3') {
         const auto second = static_cast<unsigned char>(s[1]);
         if (second >= 0x80 && second < 0xc0) {
             width = 2;
-            return "aaaaaa ceeeeiiiidnooooo ouuuuy y"[second & 31];
+            return "aaaaaa ceeeeiiiidnooooo ouuuuy y"[second & 31U];
         }
     }
     return 0;
@@ -91,8 +101,9 @@ std::string pronounce(json_object* lexicon, string_view word) {
         auto right = lookup(lexicon, word.substr(cut - 3));
         if (!left.empty() && !right.empty()) return std::string(left) + " " + std::string(right);
     }
-    constexpr string_view names[]{"ˈA","bˈi","sˈi","dˈi","ˈi","ˈɛf","ʤˈi","ˈAʧ","ˈI","ʤˈA","kˈA","ˈɛl","ˈɛm",
-                                  "ˈɛn","ˈO","pˈi","kjˈu","ˈɑɹ","ˈɛs","tˈi","jˈu","vˈi","dˈʌbəlju","ˈɛks","wˈI","zˈi"};
+    constexpr string_view names[]{"ˈA",  "bˈi", "sˈi", "dˈi", "ˈi",       "ˈɛf",  "ʤˈi", "ˈAʧ",  "ˈI",
+                                  "ʤˈA", "kˈA", "ˈɛl", "ˈɛm", "ˈɛn",      "ˈO",   "pˈi", "kjˈu", "ˈɑɹ",
+                                  "ˈɛs", "tˈi", "jˈu", "vˈi", "dˈʌbəlju", "ˈɛks", "wˈI", "zˈi"};
     std::string result;
     for (char ch : word) {
         if (ch < 'a' || ch > 'z') continue;
@@ -103,9 +114,10 @@ std::string pronounce(json_object* lexicon, string_view word) {
 }
 
 std::string number(json_object* lexicon, string_view digits) {
-    constexpr string_view small[]{"zero","one","two","three","four","five","six","seven","eight","nine","ten",
-                                  "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"};
-    constexpr string_view tens[]{"","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"};
+    constexpr string_view small[]{"zero",     "one",     "two",     "three",     "four",     "five",    "six",
+                                  "seven",    "eight",   "nine",    "ten",       "eleven",   "twelve",  "thirteen",
+                                  "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
+    constexpr string_view tens[]{"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"};
     std::string result;
     auto add = [&](string_view key) {
         if (!result.empty()) result += ' ';
@@ -118,11 +130,21 @@ std::string number(json_object* lexicon, string_view digits) {
     int value = 0;
     for (char c : digits) value = value * 10 + c - '0';
     auto group = [&](int n) {
-        if (n >= 100) { add(small[n / 100]); add("hundred"); n %= 100; }
-        if (n >= 20) { add(tens[n / 10]); n %= 10; }
+        if (n >= 100) {
+            add(small[n / 100]);
+            add("hundred");
+            n %= 100;
+        }
+        if (n >= 20) {
+            add(tens[n / 10]);
+            n %= 10;
+        }
         if (n) add(small[n]);
     };
-    if (value >= 1000) { group(value / 1000); add("thousand"); }
+    if (value >= 1000) {
+        group(value / 1000);
+        add("thousand");
+    }
     group(value % 1000);
     return result;
 }
@@ -133,8 +155,7 @@ struct Unit {
     char punctuation = 0;
 };
 
-template<class Emit>
-void scan(string_view text, json_object* lexicon, Emit emit) {
+template <class Emit> void scan(string_view text, json_object* lexicon, Emit emit) {
     for (auto [base, size, pause] : Markdown(text).slices) {
         const auto s = text.substr(base, size);
         for (size_t i = 0; i < size;) {
@@ -152,7 +173,8 @@ void scan(string_view text, json_object* lexicon, Emit emit) {
                     if (letter == '\'') {
                         size_t next;
                         if (i + width == size || fold(s.substr(i + width), next) < 'a') break;
-                    } else if (letter < 'a' || letter > 'z') break;
+                    } else if (letter < 'a' || letter > 'z')
+                        break;
                     word += letter;
                     i += width;
                 }
@@ -162,26 +184,40 @@ void scan(string_view text, json_object* lexicon, Emit emit) {
             if (digit(s[i])) {
                 while (i < size && digit(s[i]) && i - start < 24) ++i;
                 auto phones = number(lexicon, s.substr(start, i - start));
-                if (i + 1 < size && s[i] == '.' && digit(s[i+1])) {
+                if (i + 1 < size && s[i] == '.' && digit(s[i + 1])) {
                     phones += " " + pronounce(lexicon, "point");
                     ++i;
-                    while (i < size && digit(s[i]) && i - start < 32)
-                        phones += " " + number(lexicon, s.substr(i++, 1));
+                    while (i < size && digit(s[i]) && i - start < 32) phones += " " + number(lexicon, s.substr(i++, 1));
                 }
-                if (i < size && s[i] == '%') { phones += " " + pronounce(lexicon, "percent"); ++i; }
+                if (i < size && s[i] == '%') {
+                    phones += " " + pronounce(lexicon, "percent");
+                    ++i;
+                }
                 emit(Unit{base + start, base + i, std::move(phones)});
                 continue;
             }
             string_view symbol;
             char mark = 0;
-            if (rest.starts_with("&amp;")) { symbol = "and"; width = 5; }
-            else if (s[i] == '&' && s.ends_with(';') && i == 0) width = size;
-            else if (s[i] == '&') symbol = "and";
-            else if (s[i] == '+') symbol = "plus";
-            else if (rest.starts_with("×")) { symbol = "times"; width = 2; }
-            else if (rest.starts_with("—") || rest.starts_with("–")) { mark = ','; width = 3; }
-            else if (rest.starts_with("…")) { mark = '.'; width = 3; }
-            else if (".,!?:;"sv.find(s[i]) != s.npos) mark = s[i];
+            if (rest.starts_with("&amp;")) {
+                symbol = "and";
+                width = 5;
+            } else if (s[i] == '&' && s.ends_with(';') && i == 0)
+                width = size;
+            else if (s[i] == '&')
+                symbol = "and";
+            else if (s[i] == '+')
+                symbol = "plus";
+            else if (rest.starts_with("×")) {
+                symbol = "times";
+                width = 2;
+            } else if (rest.starts_with("—") || rest.starts_with("–")) {
+                mark = ',';
+                width = 3;
+            } else if (rest.starts_with("…")) {
+                mark = '.';
+                width = 3;
+            } else if (".,!?:;"sv.find(s[i]) != s.npos)
+                mark = s[i];
             i += width;
             if (!symbol.empty()) emit(Unit{base + start, base + i, pronounce(lexicon, symbol)});
             if (mark) emit(Unit{0, 0, {}, mark});
@@ -191,15 +227,16 @@ void scan(string_view text, json_object* lexicon, Emit emit) {
 }
 } // namespace
 
-void encode(string_view text, json_object* lexicon, json_object* vocab,
-            const std::function<void(Tokens&)>& emit) {
+void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
-    if (text.empty() || text.find('\0') != text.npos) throw std::runtime_error("Expected nonempty text without NUL bytes");
+    if (text.empty() || text.find('\0') != text.npos)
+        throw std::runtime_error("Expected nonempty text without NUL bytes");
     Tokens chunk;
     bool spoken = false;
     auto id = [&](string_view symbol) {
         auto* entry = json_object_object_get(vocab, std::string(symbol).c_str());
-        if (!json_object_is_type(entry, json_type_int) || json_object_get_int(entry) < 1 || json_object_get_int(entry) > 177)
+        if (!json_object_is_type(entry, json_type_int) || json_object_get_int(entry) < 1 ||
+            json_object_get_int(entry) > 177)
             throw std::runtime_error("Invalid phoneme in model vocabulary");
         return json_object_get_int64(entry);
     };
@@ -225,7 +262,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab,
         std::vector<int64_t> ids;
         for (size_t i = 0; i < unit.phones.size();) {
             const auto start = i++;
-            while (i < unit.phones.size() && (unit.phones[i] & 0xc0) == 0x80) ++i;
+            while (i < unit.phones.size() && (static_cast<unsigned char>(unit.phones[i]) & 0xc0U) == 0x80) ++i;
             ids.push_back(id(string_view(unit.phones).substr(start, i - start)));
         }
         if (ids.empty() || ids.size() > 508) throw std::runtime_error("Invalid pronunciation length");
