@@ -1,5 +1,7 @@
 # kittencpp roadmap
 
+Build an offline C++ speech engine for natural document narration and interactive readers. Keep the original document, spoken phrases and audio synchronized as readers navigate.
+
 Check off each item in the PR that delivers it. Split larger items into smaller tasks as needed.
 
 ## Working today
@@ -8,7 +10,9 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Markdown, file and stdin input, basic number reading, compound splitting and spelling fallback.
 - [x] Automatic chunking, streaming audio, WAV output and word timings tied to the original document.
 
-## P0 · Document correctness
+## P0 · Speech and document correctness
+
+- [ ] Preserve word starts at chunk joins. Detect leading silence from the waveform, keep a short lead-in and adjust sample ranges after trimming. Check all 11 voices, listen for clipped syllables and compare `stream` with `speak` across joins.
 
 - [x] Read `hel**lo**` as one word while retaining its original byte range.
 - [x] Decode numeric and named HTML entities in Markdown, including `&#65;` and `&eacute;`.
@@ -21,10 +25,20 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Package [Kitten Text Processing](https://github.com/KittenML/kitten-text-processing) with a pinned Conan recipe. Start with the English grammar, document offline builds and include Apache-2.0, NeMo and Sacremoses notices.
 - [x] Normalize visible text after Markdown parsing. Map each expanded phrase back to the original UTF-8 range so `$12.50` can be highlighted as a single amount. Test emphasis, links, punctuation and chunk boundaries.
 
+## P1 · Interactive reading and narration
+
+- [ ] Offer interactive, narration and adaptive profiles. Default to adaptive: start with a short phrase, then plan longer chunks. Use the same deterministic plan for `stream` and `speak` with identical settings.
+- [ ] Prefer paragraph, sentence and clause boundaries before falling back to words. Merge short chunks within the 512-token limit, including padding. Measure time to first audio and listen to long sentences split across chunks.
+- [ ] Support cooperative cancellation. Measure stop latency, prevent further callbacks after cancellation completes and verify that the loaded engine can be reused.
+- [ ] Resume from a UTF-8 byte offset with configurable word, sentence or paragraph boundaries. Preserve Markdown context and treat a click inside `$12.50` as a selection of the whole amount.
+- [ ] Test click-to-seek and synchronized highlighting in a screen reader using the engine's source ranges. Let the application buffer playback, replay cached audio and prioritize synthesis at the new position.
+
 ## P1 · English pronunciation
 
-- [ ] Add a native grapheme-to-phoneme fallback for unfamiliar words and names. Keep spelling for initialisms.
-- [ ] Support custom pronunciations and choose readings from context, e.g. “I read yesterday” vs. “I read every day.”
+- [ ] Document a versioned dictionary format for respellings and validated phonemes. Report invalid entries with line numbers and preserve one source range per override.
+- [ ] Resolve application overrides, user dictionaries, optional domain packs and the built-in dictionary in that order. Start with a community technology pack. Keep synthesis offline and expose which source supplied a pronunciation.
+- [ ] Evaluate Mini's English grapheme-to-phoneme model after dictionary lookup and compound splitting. Compare unfamiliar names and technical terms with spelling in a blind listening test before enabling it by default. Keep spelling for initialisms.
+- [ ] Choose readings from context, e.g. “I read yesterday” vs. “I read every day.”
 - [x] Test 12-hour times, dollar, pound and euro prices, and kilograms in sentences (`5:45 pm`, `$12.50`, `3.5 kg`).
 - [ ] Extend coverage to abbreviations, dates, other time formats, currencies, units and ranges.
 - [ ] Handle software versions, math and multipliers such as `v1.2.3` and `1.5×` without breaking decimals.
@@ -36,8 +50,15 @@ Keep the existing positional CLI working as commands are added.
 
 - [ ] `models pull`: download pinned model revisions, verify checksums, cache assets and discover installed models. Support `--offline` and test missing or corrupted files.
 - [ ] `voices list`: show available voices, language and metadata from installed packs.
-- [ ] `speak`: support `--input`, stdin, `--output` and `--timestamps` with TSV and JSON word ranges. Expose speed and inference thread count.
+- [ ] `speak`: support `--input`, stdin, `--output` and `--timestamps`. Expose speed and inference thread count.
 - [ ] `play`: stream audio to the local output device as chunks arrive.
+
+## First stable release · Timing and subtitle exports
+
+Keep WAV and TSV. Derive every export from half-open UTF-8 byte ranges in the original document and integer sample positions. Convert chunk-relative positions to the recording timeline before rounding timestamps.
+
+- [ ] Add versioned JSON for complete recordings and JSON Lines for incremental output. Include sample rate, source text, spoken form and byte and sample ranges. Verify that combining streamed records reproduces the complete timeline.
+- [ ] Export WebVTT and SRT with word or sentence cues. Test visible Markdown text, normalized phrases and sentence cues spanning chunks. Check cue boundaries against sample positions to within 1 ms, including the last cue of a long document.
 
 ## P1 · Quality and performance
 
@@ -50,12 +71,10 @@ Keep the existing positional CLI working as commands are added.
 
 ## P2 · Rhythm and long documents
 
-- [ ] Plan chunks within the token budget, preferring sentence and clause boundaries. Merge short chunks and test continuation punctuation when splitting long sentences.
-- [ ] Compare joins across voices on long passages. Test adaptive RMS-based silence trimming, fades and pauses at headings, lists, tables and paragraphs. Verify word timings after each adjustment.
+- [ ] Compare continuation punctuation, fades and pauses at headings, lists, tables and paragraphs across voices. Verify word timings after each adjustment.
 
 ## P2 · Integrations and releases
 
-- [ ] Try streaming playback and synchronized highlighting in a screen reader.
 - [ ] Separate language-specific normalization and pronunciation from inference. Load and test additional Kitten language packs independently.
 - [ ] Provide a C API for language bindings, including streaming callbacks, ownership and error handling.
 - [ ] Verify Linux, Windows and macOS packages. Publish installation instructions and release binaries.
@@ -69,3 +88,11 @@ Keep Mini ONNX as the default. Record runtime cost, model compatibility, license
 - [ ] Benchmark alternative inference backends, including GGUF models and ternary weights, against Mini on CPU.
 - [ ] Investigate emotion tags, vocal events and sampling presets with models that support expressive speech.
 - [ ] Evaluate reference-audio voice cloning, including speaker consent, local processing and model licensing.
+
+## Future research · Document-to-audio publishing
+
+Explore these after the first stable release:
+
+- [ ] Build audiobook chapters from document headings and recording timestamps.
+- [ ] Prototype EPUB Media Overlays for synchronized text and narration in accessible ebooks.
+- [ ] Export a document with its audio and highlighting data for synchronized reading offline.
