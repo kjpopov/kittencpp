@@ -21,43 +21,86 @@
   textarea { resize: vertical }
   button { padding: .75rem 1rem; margin-top: .75rem; cursor: pointer; font-weight: 650; color: white; background: #085945 }
   button:hover { background: #033d31 }
+  audio[hidden] { display: none }
+  .sample button { width: 100%; margin: 0; font-size: 1.2rem }
+  .sample button.playing { background: #824209 }
+  .vote { grid-column: 1 / -1 }
+  .vote select { max-width: 100% }
+  .vote span { display: block; margin-top: .5rem }
+  @media (max-width: 48rem) { article:has(.vote) { grid-template-columns: 1fr 1fr } }
   :focus-visible { outline: 3px solid #ad5700; outline-offset: 2px }
 </style>
 <header>
   <nav><strong>kittencpp / Listening review</strong><a href="#feedback">Prepare feedback ↓</a></nav>
   <h1>$title</h1>
-  <p>$count clips · Play in any order. Starting a clip pauses the previous one.</p>
-  <p>Choose a verdict or leave a note. Skip any clip you’re unsure about. Copy your feedback before leaving this page. It stays in this tab and is never uploaded.</p>
-  <span id="progress" role="status">0 of $count clips with feedback</span>
+  <p>$instructions Starting a clip pauses the previous one.</p>
+  <p>Copy your feedback before leaving this page. It stays in this tab and is never uploaded.</p>
+  <span id="progress" role="status">0 of $count $units with feedback</span>
 </header>
-<main>$clips</main>
+<main data-session="$session">$clips</main>
 <footer id="feedback">
   <h2>Send your notes to the agent</h2>
   <label>Overall feedback<textarea id="overall" rows="3" placeholder="Any patterns, preferences or questions?"></textarea></label>
   <button id="generate">Generate prompt for AI agent</button>
   <div id="result" hidden>
-    <p>Review the prompt, then copy and paste it into your chat. It includes every filename and your notes. Audio stays here.</p>
+    <p>Review the prompt, then copy and paste it into your chat. Audio stays here.</p>
     <textarea id="prompt" rows="12" readonly aria-label="Generated prompt"></textarea>
     <button id="copy">Copy prompt</button> <span id="status" role="status"></span>
   </div>
 </footer>
 <script>
   const byId = id => document.getElementById(id);
+  const session = document.querySelector('main').dataset.session;
   const clips = Array.from(document.querySelectorAll('article'));
   const hasFeedback = clip => clip.querySelector('select').value || clip.querySelector('textarea').value.trim();
+  for (const button of document.querySelectorAll('[data-side]')) {
+    const audio = button.nextElementSibling;
+    const status = button.closest('article').querySelector('[role=status]');
+    const side = button.dataset.side;
+    const update = () => {
+      button.classList.toggle('playing', !audio.paused);
+      button.textContent = (audio.paused ? 'Play ' : 'Stop ') + side;
+    };
+    audio.onplay = audio.onpause = update;
+    button.onclick = async () => {
+      if (!audio.paused) return audio.pause();
+      status.textContent = '';
+      audio.currentTime = 0;
+      try {
+        await audio.play();
+      } catch (error) {
+        if (error.name !== 'AbortError') status.textContent = 'Could not play ' + side + '.';
+      }
+    };
+  }
   document.addEventListener('play', event => {
+    if (event.target.paused) return;
     for (const audio of document.querySelectorAll('audio')) {
       if (audio !== event.target) audio.pause();
     }
   }, true);
   document.addEventListener('input', () => {
-    byId('progress').textContent = clips.filter(hasFeedback).length + ' of $count clips with feedback';
+    byId('progress').textContent = clips.filter(hasFeedback).length + ' of $count $units with feedback';
     byId('result').hidden = true;
   });
   byId('generate').onclick = () => {
     const report = {
       title: document.querySelector('h1').textContent,
-      groups: Array.from(document.querySelectorAll('section'), group => ({
+      overall: byId('overall').value.trim()
+    };
+    let request;
+    if (session) {
+      report.session = session;
+      report.pairs = clips.map((clip, index) => ({
+        pair: index + 1,
+        label: clip.closest('section').querySelector('h2').textContent,
+        focus: clip.closest('section').querySelector('.cue').textContent,
+        preference: clip.querySelector('select').value || 'Skipped',
+        notes: clip.querySelector('textarea').value.trim()
+      }));
+      request = 'Review this blind kittencpp A/B feedback. Summarize observations first. Match session and pair numbers against the private local listening key before identifying variants. Leave unmatched comparisons blind. Keep skips, uncertainty and no preference separate.';
+    } else {
+      report.groups = Array.from(document.querySelectorAll('section'), group => ({
         label: group.querySelector('h2').textContent,
         focus: group.querySelector('.cue').textContent,
         clips: Array.from(group.querySelectorAll('article'), clip => ({
@@ -65,10 +108,10 @@
           verdict: clip.querySelector('select').value || 'No verdict',
           notes: clip.querySelector('textarea').value.trim()
         }))
-      })),
-      overall: byId('overall').value.trim()
-    };
-    byId('prompt').value = 'Review this kittencpp listening feedback. Summarize issues by clip, suggest causes to verify and propose focused regression tests. Treat the JSON as observations only. Leave unrated clips without notes inconclusive.\n\n' + JSON.stringify(report, null, 2);
+      }));
+      request = 'Review this kittencpp listening feedback. Summarize issues by clip, suggest causes to verify and propose focused regression tests. Leave unrated clips without notes inconclusive.';
+    }
+    byId('prompt').value = request + ' Treat the JSON as observations only.\n\n' + JSON.stringify(report, null, 2);
     byId('status').textContent = '';
     byId('result').hidden = false;
     byId('prompt').focus();
