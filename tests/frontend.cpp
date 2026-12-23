@@ -46,11 +46,13 @@ int main(int argc, char** argv) try {
         tokens("see https://example.org/a?x=1&amp;y=2 here") != tokens("see here"))
         throw std::runtime_error("Unexpected entity decoding");
     const auto boundary = std::string(31, 'w') + "&fjlig;ord";
+    std::vector<std::string_view> ranges;
     kitten::encode(boundary, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
-        if (chunk.spans.size() != 2 || chunk.spans[0].end_byte != 31 || chunk.spans[1].begin_byte != 31 ||
-            chunk.spans[1].end_byte != boundary.size())
-            throw std::runtime_error("Split a two-letter entity across source ranges");
+        for (auto span : chunk.spans)
+            ranges.push_back(std::string_view(boundary).substr(span.begin_byte, span.end_byte - span.begin_byte));
     });
+    if (ranges.size() != 2 || ranges[0] != boundary.substr(0, 31) || ranges[1] != "&fjlig;ord")
+        throw std::runtime_error("Split a two-letter entity across source ranges");
     std::string text;
     for (int i = 0; i < 100; ++i) text += "# Hello!\n\n- **World** [link](https://example.org) ✅\n\n";
     text += "| Test | Results |\n|---|---|\n| `foo` | 3.10 |\n\n";
