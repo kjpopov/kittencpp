@@ -84,6 +84,24 @@ int main(int argc, char** argv) try {
     });
     require(chunks >= 2, "Expected multiple stream chunks");
     require(words == spoken.words.size() && samples == spoken.samples.size(), "Stream length differs from speak");
+    // Otis starts the vowel in "Every" well inside the model's padding token.
+    const std::string joined =
+        "The committee reviewed the annual budget and decided that several important projects would continue "
+        "through the coming winter season without further delay. Every reader noticed.";
+    size_t parts = 0;
+    engine.stream(joined, "otis", 1.f, [&](kitten::Speech&& chunk) {
+        if (++parts != 2) return;
+        require(!chunk.words.empty() && chunk.words.front().text == "Every", "Unexpected join position");
+        const auto onset = std::ranges::find_if(chunk.samples, [](float x) { return std::abs(x) >= .00316227766f; });
+        require(onset != chunk.samples.end(), "Silent second chunk");
+        const auto active = static_cast<size_t>(onset - chunk.samples.begin());
+        constexpr size_t frame = kitten::sample_rate / 40;
+        require(active >= frame && active < 2 * frame, "Expected 25 to 50 ms of lead-in before Every");
+        const auto& every = chunk.words.front();
+        require(every.begin_sample <= active && active < every.begin_sample + frame && active < every.end_sample,
+                "Highlight misses the start of Every");
+    });
+    require(parts == 2, "Expected one join");
     std::string long_text(kitten::max_input_bytes + 1, 'x');
     for (const auto& [input, voice, speed] :
          {std::tuple{long_text, "eleanor", 1.f}, std::tuple{std::string("Hello"), "missing", 1.f},

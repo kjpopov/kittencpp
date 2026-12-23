@@ -127,10 +127,18 @@ Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_v
     if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || n == 0 || n > size_t{sample_rate} * 180)
         throw runtime_error("Invalid waveform");
     auto pos = offsets(result[1], tokens.ids.size(), n);
-    // Keep initial silence only once; preserve a frame of padding at each join.
-    const size_t lead = first_chunk || pos[1] <= samples_per_frame ? 0 : pos[1] - samples_per_frame;
-    n = std::min(n, pos[tokens.ids.size() - 1] + samples_per_frame);
     const auto* data = result[0].GetTensorData<float>();
+    // Mini can start the first syllable inside its predicted padding token.
+    // Keep one full frame before the first active frame, including the fade.
+    size_t lead = 0;
+    if (!first_chunk) {
+        constexpr float threshold = 0.00316227766f; // -50 dBFS peak
+        size_t onset = 0;
+        while (onset < pos[1] && std::abs(data[onset]) < threshold) ++onset;
+        pos[1] = onset / samples_per_frame * samples_per_frame;
+        if (pos[1] > samples_per_frame) lead = pos[1] - samples_per_frame;
+    }
+    n = std::min(n, pos[tokens.ids.size() - 1] + samples_per_frame);
     Speech speech;
     speech.samples.assign(data + lead, data + n);
     n -= lead;
