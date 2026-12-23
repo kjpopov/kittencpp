@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 work="$PWD/build-check"
+offline=0
 mkdir -p "$work"
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64)
@@ -23,6 +24,10 @@ esac
 fetch() {
     local url=$1 file=$2 hash=$3
     if [[ ! -f "$file" ]]; then
+        if [[ $offline == 1 ]]; then
+            echo "Missing cached asset: $file" >&2
+            exit 1
+        fi
         curl --proto '=https' --fail --location --silent --show-error --retry 3 "$url" -o "$file.part"
         mv "$file.part" "$file"
     fi
@@ -51,9 +56,15 @@ lint() {
 
 configure() {
     local conan=(uvx conan@2.36.0)
+    local install=(--build=missing)
+    if [[ $offline == 1 ]]; then
+        conan=(uvx --offline conan@2.36.0)
+        install=(--no-remote --build=never)
+    fi
     "${conan[@]}" profile detect --name "$work/profile" --force
+    "${conan[@]}" export recipes/kitten-text-processing --no-remote
     "${conan[@]}" install . -pr:a "$work/profile" -s:a compiler.cppstd=23 --lockfile=conan.lock \
-        --build=missing -of "$work/deps"
+        "${install[@]}" -of "$work/deps"
 }
 
 test_build() {
@@ -74,5 +85,6 @@ case "${1:-all}" in
         uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.cpp
         test_build sanitize ON ;;
     release) assets; configure; test_build release OFF ;;
-    *) echo 'Usage: ./check.sh [all|release]' >&2; exit 2 ;;
+    offline) offline=1; assets; configure; test_build release OFF ;;
+    *) echo 'Usage: ./check.sh [all|release|offline]' >&2; exit 2 ;;
 esac

@@ -18,7 +18,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ### Native text normalization
 
-- [ ] Package [Kitten Text Processing](https://github.com/KittenML/kitten-text-processing) with a pinned Conan recipe. Start with the English grammar, document offline builds and include Apache-2.0, NeMo and Sacremoses notices.
+- [x] Package [Kitten Text Processing](https://github.com/KittenML/kitten-text-processing) with a pinned Conan recipe. Start with the English grammar, document offline builds and include Apache-2.0, NeMo and Sacremoses notices.
 - [ ] Normalize visible text after Markdown parsing. Map each expanded phrase back to the original UTF-8 range so `$12.50` can be highlighted as a single amount. Test emphasis, links, punctuation and chunk boundaries.
 
 ## P1 · English pronunciation

@@ -17,7 +17,17 @@ Both build methods use Python's standard library to generate the HTML5 character
 ./build-check/release/kittencpp build-check/model eleanor hello.wav 'Hello, world!' > words.tsv
 ```
 
-The script uses uvx to run Conan 2 with a private build profile. `conan.lock` pins recipe revisions for MD4C, json-c, libzip and zlib. The script downloads the upstream ONNX Runtime 1.32.0 CPU SDK and model files separately, checks their SHA-256 hashes and keeps them under `build-check/`. A network connection is needed for setup. Inference runs locally. Delete `build-check/` to reset the build or change compilers.
+The script uses uvx to run Conan 2 with a private build profile. `conan.lock` pins recipe revisions for MD4C, json-c, libzip, zlib and Kitten Text Processing. The script downloads the upstream ONNX Runtime 1.32.0 CPU SDK and model files separately, checks their SHA-256 hashes and keeps them under `build-check/`. A network connection is needed for setup. Inference runs locally. Delete `build-check/` to reset the build or change compilers.
+
+### Offline rebuilds
+
+Run `./check.sh release` once online. Keep `build-check/model/`, the SDK archive in `build-check/`, and the uv and Conan caches. With the same toolchain, run `./check.sh offline` to verify the assets, rebuild and run the release tests without downloads. If a cached dependency is missing, rerun the online command. The full contributor checks still require network access.
+
+### English grammar
+
+The Conan build tests the native [Kitten Text Processing 0.1.0 normalizer](https://github.com/KittenML/kitten-text-processing/tree/1988d61ca82d51ad11cb4a541ac61e1f46677eb4) separately. Speech still uses the existing pronunciation rules while we work on mapping expanded phrases to the original Markdown. The manual build skips this grammar test.
+
+The [local recipe](recipes/kitten-text-processing/conanfile.py) verifies the source archive and uses the upstream exporter to check and unpack only the English grammar (about 6.5 MiB). The package includes `LICENSE`, `NOTICE` and `LICENSE-SACREMOSES` under `share/licenses/kitten_text_processing/`. Keep these files with redistributions to cover the Apache-2.0 code and NeMo-derived grammar and the MIT-licensed Sacremoses tables.
 
 ### Contributor checks
 
@@ -25,7 +35,14 @@ Run `./check.sh` before pushing. It runs ShellCheck, actionlint, clang-format, O
 
 CI runs the full checks with Clang on Linux and Apple Clang on macOS, plus a GCC release build on Linux. GitHub runs CodeQL on C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
 
-To update dependencies, edit `conanfile.txt`, run `uvx conan@2.36.0 lock create . -pr:a "$PWD/build-check/profile" -s:a compiler.cppstd=23 --update --lockfile-out=conan.lock` after the initial build, review the lock diff and rerun `./check.sh`. Format sources with `uvx clang-format@23.1.8 -i include/*.hpp src/*.hpp src/*.cpp tests/*.cpp`.
+To update dependencies after the initial build, edit `conanfile.txt` or the local recipe, then regenerate the lockfile:
+
+```sh
+uvx conan@2.36.0 export recipes/kitten-text-processing --no-remote
+uvx conan@2.36.0 lock create . -pr:a "$PWD/build-check/profile" -s:a compiler.cppstd=23 --update --lockfile-out=conan.lock
+```
+
+Review the lock diff and rerun `./check.sh`. Format sources with `uvx clang-format@23.1.8 -i include/*.hpp src/*.hpp src/*.cpp tests/*.cpp`.
 
 ### Manual build with system libraries
 

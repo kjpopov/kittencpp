@@ -1,5 +1,6 @@
 [requires]
 json-c/0.18
+kitten-text-processing/0.1.0
 libzip/1.12.1
 md4c/0.6.0
 
