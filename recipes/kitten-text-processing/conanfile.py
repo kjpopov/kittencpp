@@ -40,7 +40,7 @@ class KittenTextProcessing(ConanFile):
         # Limit the upstream checksum-verifying exporter to the English grammar.
         source = Path(self.source_folder)
         build = Path(self.build_folder)
-        shutil.copytree(source / "kitten_text_processing/data/en", build / "input/en")
+        shutil.copytree(source / "kitten_text_processing/data/en", build / "input/en", dirs_exist_ok=True)
         check_call([sys.executable, "-I", source / "tools/export_cpp_data.py",
                     "--source", build / "input", "--output", build / "grammar"])
         cmake = CMake(self)

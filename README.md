@@ -37,11 +37,11 @@ CI runs the full checks with Clang and a GCC release build on Linux. GitHub runs
 
 Hosted **macOS checks** are optional and manual. For releases or large changes, choose **Actions → macOS checks → Run workflow** and select a branch, or run `gh workflow run macos.yml --ref main` (replace `main` with a branch or tag containing the workflow). This runs `./check.sh all` with Apple Clang independently of regular CI.
 
-To update dependencies after the initial build, edit `conanfile.txt` or the local recipe, then regenerate the lockfile:
+To update dependencies after the initial build, edit `conanfile.txt` or the local recipe, then regenerate all pins. `--lockfile=""` prevents Conan from retaining the old recipe revision:
 
 ```sh
 uvx conan@2.36.0 export recipes/kitten-text-processing --no-remote
-uvx conan@2.36.0 lock create . -pr:a "$PWD/build-check/profile" -s:a compiler.cppstd=23 --update --lockfile-out=conan.lock
+uvx conan@2.36.0 lock create . -pr:a "$PWD/build-check/profile" -s:a compiler.cppstd=23 --update --lockfile="" --lockfile-out=conan.lock
 ```
 
 Review the lock diff and rerun `./check.sh`. Format sources with `uvx clang-format@23.1.8 -i include/*.hpp src/*.hpp src/*.cpp tests/*.cpp`.
