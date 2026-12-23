@@ -49,6 +49,10 @@ int main(int argc, char** argv) try {
                                       "abcxyzzy",    "65%",         "It’s",    "nice",
                                       "&#65;",       "caf&eacute;", "&amp;",   "6&#53;&period;5&percnt;",
                                       "&",           "hello"};
+#ifdef KITTEN_TEST_GRAMMAR
+    article += "\n**$12.50**, [5:45 pm](https://example.org/$80) for 3.5 kg. &#36;1&period;01.\n";
+    expected.insert(expected.end(), {"$12.50", "5:45 pm", "for", "3.5 kg", "&#36;1&period;01"});
+#endif
     const auto document = article + article + article;
     auto spoken = engine.speak(document);
     require(spoken.words.size() == 3 * expected.size(), "Unexpected Markdown word count");

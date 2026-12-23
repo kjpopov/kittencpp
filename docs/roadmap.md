@@ -19,13 +19,14 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 ### Native text normalization
 
 - [x] Package [Kitten Text Processing](https://github.com/KittenML/kitten-text-processing) with a pinned Conan recipe. Start with the English grammar, document offline builds and include Apache-2.0, NeMo and Sacremoses notices.
-- [ ] Normalize visible text after Markdown parsing. Map each expanded phrase back to the original UTF-8 range so `$12.50` can be highlighted as a single amount. Test emphasis, links, punctuation and chunk boundaries.
+- [x] Normalize visible text after Markdown parsing. Map each expanded phrase back to the original UTF-8 range so `$12.50` can be highlighted as a single amount. Test emphasis, links, punctuation and chunk boundaries.
 
 ## P1 · English pronunciation
 
 - [ ] Add a native grapheme-to-phoneme fallback for unfamiliar words and names. Keep spelling for initialisms.
 - [ ] Support custom pronunciations and choose readings from context, e.g. “I read yesterday” vs. “I read every day.”
-- [ ] Cover abbreviations, dates, times, currencies, units and ranges. Test `5:45 pm`, `$12.50` and `3.5 kg` in sentences.
+- [x] Test 12-hour times, dollar, pound and euro prices, and kilograms in sentences (`5:45 pm`, `$12.50`, `3.5 kg`).
+- [ ] Extend coverage to abbreviations, dates, other time formats, currencies, units and ranges.
 - [ ] Handle software versions, math and multipliers such as `v1.2.3` and `1.5×` without breaking decimals.
 - [ ] Compare normalized text, phonemes and token IDs with the upstream Mini frontend on a shared corpus. Document deliberate differences.
 

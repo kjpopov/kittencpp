@@ -7,6 +7,10 @@
 #include <md4c.h>
 #include <span>
 #include <stdexcept>
+#ifdef KITTEN_GRAMMAR_DIR
+#include <kitten_text_processing/normalizer.hpp>
+#include <regex>
+#endif
 
 namespace kitten {
 namespace {
@@ -18,7 +22,7 @@ using std::string_view;
 struct Slice {
     size_t begin, size;
     char pause;
-    bool entity;
+    bool entity, literal;
 };
 struct Markdown {
     string_view source;
@@ -52,7 +56,7 @@ struct Markdown {
             const auto offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(md.source.data());
             if (offset > md.source.size() || len > md.source.size() - offset) return 0;
             try {
-                md.slices.push_back({offset, len, 0, type == MD_TEXT_ENTITY});
+                md.slices.push_back({offset, len, 0, type == MD_TEXT_ENTITY, type == MD_TEXT_CODE});
             } catch (...) {
                 md.error = std::current_exception();
                 return 1;
@@ -95,48 +99,55 @@ std::string decode_entity(string_view ref) {
     return {static_cast<char>(0xf0U | (cp >> 18U)), tail(cp >> 12U), tail(cp >> 6U), tail(cp)};
 }
 
-// Join adjacent callbacks around references before scanning. This keeps
-// numbers and URLs intact. Ordinary slices need no copy or offset table.
+// Join references and emphasis before scanning so a phrase can span several
+// callbacks. Ordinary slices need no copy or offset table.
 struct DecodedRun {
     std::string decoded;
-    std::vector<size_t> offsets;
+    struct Range {
+        size_t begin, end;
+    };
+    std::vector<Range> source_bytes;
     size_t base;
     string_view original;
     char pause;
+    bool literal;
 
     DecodedRun(string_view source, std::span<const Slice>& remaining) : base(remaining.front().begin) {
         size_t count = 1;
         while (count < remaining.size()) {
             const auto& prev = remaining[count - 1];
             const auto& next = remaining[count];
-            if (prev.pause || prev.begin + prev.size != next.begin || (!prev.entity && !next.entity)) break;
+            const auto end = prev.begin + prev.size;
+            if (prev.pause || prev.literal || next.literal || next.begin < end) break;
+            if (source.substr(end, next.begin - end).find_first_not_of("*_") != source.npos) break;
             ++count;
         }
         auto run = remaining.first(count);
         remaining = remaining.subspan(count);
         pause = run.back().pause;
+        literal = run.front().literal;
         if (count == 1 && !run.front().entity) {
             original = source.substr(base, run.front().size);
             return;
         }
-        offsets.push_back(base);
         for (auto slice : run) {
             const auto raw = source.substr(slice.begin, slice.size);
             if (slice.entity) {
                 const auto value = decode_entity(raw);
                 if (value != raw) {
                     decoded += value;
-                    offsets.insert(offsets.end(), value.size(), slice.begin + slice.size);
+                    source_bytes.insert(source_bytes.end(), value.size(), Range{slice.begin, slice.begin + slice.size});
                     continue;
                 }
             }
             decoded += raw;
-            for (size_t i = 1; i <= raw.size(); ++i) offsets.push_back(slice.begin + i);
+            for (size_t i = 0; i < raw.size(); ++i) source_bytes.push_back({slice.begin + i, slice.begin + i + 1});
         }
     }
 
-    string_view text() const { return offsets.empty() ? original : string_view(decoded); }
-    size_t offset(size_t i) const { return offsets.empty() ? base + i : offsets[i]; }
+    string_view text() const { return source_bytes.empty() ? original : string_view(decoded); }
+    size_t start(size_t i) const { return source_bytes.empty() ? base + i : source_bytes[i].begin; }
+    size_t end(size_t i) const { return source_bytes.empty() ? base + i : source_bytes[i - 1].end; }
 };
 
 bool digit(char c) { return c >= '0' && c <= '9'; }
@@ -230,10 +241,58 @@ struct Unit {
     char punctuation = 0;
 };
 
+#ifdef KITTEN_GRAMMAR_DIR
+// The grammar returns text without alignment. Feed it one bounded expression at
+// a time so all expanded words share a source range and stay in the same chunk.
+string_view expression(string_view text, size_t pos) {
+    const auto rest = text.substr(pos);
+    if (!digit(rest.front()) && !rest.starts_with('$') && !rest.starts_with("€") && !rest.starts_with("£")) return {};
+    const auto before = text.substr(0, pos);
+    if (!before.empty() && " (\"'[{\t:;"sv.find(before.back()) == string_view::npos && !before.ends_with("“") &&
+        !before.ends_with("—") && !before.ends_with("–"))
+        return {};
+    static const std::regex pattern(
+        R"((?:\$|€|£)(?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?|)"
+        R"((?:0?[1-9]|1[0-2]):[0-5][0-9] ?(?:am|pm|AM|PM)|)"
+        R"((?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})? ?kg)");
+    std::cmatch match;
+    const auto prefix = rest.substr(0, 24);
+    if (!std::regex_search(prefix.data(), prefix.data() + prefix.size(), match, pattern,
+                           std::regex_constants::match_continuous))
+        return {};
+    const auto length = static_cast<size_t>(match.length());
+    const auto after = rest.substr(length);
+    if (!after.empty() && " \t\r\n.,;:!?)]}\"'"sv.find(after.front()) == string_view::npos && !after.starts_with("—") &&
+        !after.starts_with("–") && !after.starts_with("”"))
+        return {};
+    if (after.size() >= 2 && (after.front() == '.' || after.front() == ',') && digit(after[1])) return {};
+    return rest.substr(0, length);
+}
+
+std::string expand(json_object* lexicon, string_view phrase) {
+    static const kitten_text_processing::Normalizer grammar(KITTEN_GRAMMAR_DIR);
+    const auto spoken = grammar.normalize_text(phrase);
+    std::string result;
+    string_view rest(spoken);
+    while (!rest.empty()) {
+        const auto word = rest.substr(0, rest.find(' '));
+        if (!result.empty()) result += ' ';
+        if (word == "AM" || word == "PM") {
+            result += word == "AM" ? "ˈA ˈɛm" : "pˈi ˈɛm";
+        } else {
+            if (word.empty() || word.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != word.npos) return {};
+            result += pronounce(lexicon, word);
+        }
+        rest.remove_prefix(std::min(rest.size(), word.size() + 1));
+    }
+    return result;
+}
+#endif
+
 template <class Emit> void scan(string_view text, json_object* lexicon, Emit emit) {
     constexpr size_t max_word_size = 32;
     std::string word;
-    size_t begin = 0, end = 0, previous_end = 0;
+    size_t begin = 0, end = 0;
     auto finish_word = [&] {
         if (word.empty()) return;
         // An apostrophe belongs to the word only if another letter followed it.
@@ -245,35 +304,42 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
     std::span<const Slice> remaining(md.slices);
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining);
-        const auto base = run.base;
-        // MD4C omits emphasis markers between text slices. Only bridge those
-        // gaps: links, code delimiters and line breaks still separate words.
-        if (base < previous_end || text.substr(previous_end, base - previous_end).find_first_not_of("*_") != text.npos)
-            finish_word();
         const auto s = run.text();
         const auto size = s.size();
-        previous_end = run.offset(size);
         for (size_t i = 0; i < size;) {
             const auto start = i;
             const auto rest = s.substr(i);
-            if ((i == 0 || word.empty()) &&
+            const bool boundary = i == 0 || run.start(i) != run.end(i);
+            if ((boundary || word.empty()) &&
                 (rest.starts_with("https://") || rest.starts_with("http://") || rest.starts_with("www."))) {
                 finish_word();
                 i = s.find_first_of(" \t\n<>\"", i);
                 continue;
             }
+#ifdef KITTEN_GRAMMAR_DIR
+            if (!run.literal) {
+                if (auto phrase = expression(s, i); !phrase.empty()) {
+                    if (auto phones = expand(lexicon, phrase); !phones.empty()) {
+                        finish_word();
+                        i += phrase.size();
+                        emit(Unit{run.start(start), run.end(i), std::move(phones)});
+                        continue;
+                    }
+                }
+            }
+#endif
             size_t width;
             const char ch = fold(rest, width);
             if (ch >= 'a' && ch <= 'z') {
                 // A single &fjlig; expands to two letters. Never split it
                 // between rows, which would leave the second range empty.
                 if (word.size() + 1 == max_word_size && i + width < size &&
-                    run.offset(i + width) == run.offset(i + width + 1))
+                    run.end(i + width) == run.end(i + width + 1))
                     finish_word();
-                if (word.empty()) begin = run.offset(i);
+                if (word.empty()) begin = run.start(i);
                 word += ch;
                 i += width;
-                end = run.offset(i);
+                end = run.end(i);
                 if (word.size() == max_word_size) finish_word();
                 continue;
             }
@@ -295,7 +361,7 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
                     phones += " " + pronounce(lexicon, "percent");
                     ++i;
                 }
-                emit(Unit{run.offset(start), run.offset(i), std::move(phones)});
+                emit(Unit{run.start(start), run.end(i), std::move(phones)});
                 continue;
             }
             string_view symbol;
@@ -316,15 +382,12 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
             } else if (".,!?:;"sv.find(s[i]) != s.npos)
                 mark = s[i];
             i += width;
-            if (!symbol.empty()) emit(Unit{run.offset(start), run.offset(i), pronounce(lexicon, symbol)});
+            if (!symbol.empty()) emit(Unit{run.start(start), run.end(i), pronounce(lexicon, symbol)});
             if (mark) emit(Unit{0, 0, {}, mark});
         }
-        if (run.pause) {
-            finish_word();
-            emit(Unit{0, 0, {}, run.pause});
-        }
+        finish_word();
+        if (run.pause) emit(Unit{0, 0, {}, run.pause});
     }
-    finish_word();
 }
 } // namespace
 

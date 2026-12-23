@@ -45,6 +45,30 @@ int main(int argc, char** argv) try {
         tokens("&amp;amp;") != tokens("and amp;") ||
         tokens("see https://example.org/a?x=1&amp;y=2 here") != tokens("see here"))
         throw std::runtime_error("Unexpected entity decoding");
+#ifdef KITTEN_TEST_GRAMMAR
+    if (tokens("Pay **$12.50** at [5:45 pm](https://example.org/$99) for 3.5 kg!") !=
+            tokens("Pay twelve dollars fifty cents at five forty five PM for three point five kilograms!") ||
+        tokens("Café: $**1.01**, &euro;2 and £0.50.") !=
+            tokens("Café: one dollar one cent, two euros and fifty pence.") ||
+        tokens("**3.5** kg, 1kg and 12:00 PM.") != tokens("three point five kilograms, one kilogram and twelve PM.") ||
+        tokens("$0.05; $1,250.00?") != tokens("five cents; one thousand two hundred and fifty dollars?") ||
+        tokens("Meet at 01:05AM—£0.01!") != tokens("Meet at one oh five ay em—one penny!"))
+        throw std::runtime_error("English phrase pronunciation mismatch");
+    if (tokens("`$12.50` $1.234 $2beta 3 kgx 3\nkg") != tokens("12.50 1.234 2beta 3 kgx three kg"))
+        throw std::runtime_error("Unexpected English phrase match");
+    constexpr std::string_view amount = "$**999,999,999.99**";
+    const auto prices = std::string(amount) + " " + std::string(amount) + " " + std::string(amount);
+    size_t price_chunks = 0, prices_seen = 0;
+    kitten::encode(prices, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
+        ++price_chunks;
+        for (auto span : chunk.spans) {
+            const auto begin = prices_seen++ * (amount.size() + 1);
+            if (span.begin_byte != begin || span.end_byte != begin + amount.size() - 2)
+                throw std::runtime_error("Lost price range across chunk boundary");
+        }
+    });
+    if (price_chunks < 2 || prices_seen != 3) throw std::runtime_error("Expected three prices across chunks");
+#endif
     const auto boundary = std::string(31, 'w') + "&fjlig;ord";
     std::vector<std::string_view> ranges;
     kitten::encode(boundary, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
