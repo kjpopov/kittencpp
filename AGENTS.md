@@ -4,7 +4,7 @@
 
 - Start from the latest `main` and use a short-lived branch such as `fix/decimal-reading` or `feat/english-g2p`. Keep each PR focused on one change.
 - Check [the roadmap](docs/roadmap.md) for related work. Tick an item in the PR that implements and verifies it. Leave partial work unchecked.
-- Add a regression test for each bug fix. Update the README when the CLI, public API, dependencies, or model requirements change.
+- Add a regression test for each bug fix. Update the relevant [guides](README.md#guides) when the CLI, public API, dependencies, or model requirements change. Keep the README examples in sync.
 - Before **every push**, including updates to an open PR, complete the verification sequence below. Commit new files first so the review includes them. Address relevant findings, commit fixes and rerun verification. If a check or the local CodeRabbit CLI cannot run, report the blocker before pushing.
 - Open a PR against `main`. Include the problem, the change, commands run, results, and any untested cases. For audible changes, include a short input, voice, speed, and what to listen for. Leave merging to the maintainer.
 
@@ -17,7 +17,7 @@
 
 ## Verification
 
-Follow the [README](README.md#build-and-run) for prerequisites. From the repository root, with `origin/main` up to date:
+Follow the [build guide](docs/build.md) for prerequisites and the [contribution guide](docs/CONTRIBUTING.md) for check details. From the repository root, with `origin/main` up to date:
 
 ```sh
 git diff --check origin/main...HEAD

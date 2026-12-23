@@ -1,0 +1,27 @@
+# Embed kittencpp in a C++23 app
+
+Link the `kitten` CMake target and include [`kitten.hpp`](../include/kitten.hpp). Pass the path to the [model directory](build.md) to `kitten::Engine`. Reuse an engine across requests, calling it from one thread at a time.
+
+## Generate a recording
+
+```cpp
+kitten::Engine engine("build-check/model");
+auto speech = engine.speak("Hello, world!", "danny", 1.0f);
+// speech.samples: mono float32 in [-1, 1]
+for (const auto& word : speech.words) {
+    double seconds = double(word.begin_sample) / kitten::sample_rate;
+    // Schedule a highlight for [word.begin_byte, word.end_byte) at seconds.
+}
+```
+
+`speak` assembles the whole recording in memory. Each word has a byte range in the original UTF-8 document and a sample range in the complete recording. Both ranges exclude their end. See [word timings](usage.md#word-timings) for Markdown examples.
+
+## Stream long documents
+
+Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.
+
+## Model details
+
+The model receives phoneme IDs, a 256-float voice vector selected by token count and a speed value (0.5–2). Each duration frame represents 600 samples at 24 kHz. The engine checks that the durations cover the raw waveform before trimming padding. Word ranges describe predicted timing; actual speech boundaries can differ.
+
+The NPZ reader accepts the specific little-endian float32 NPY layout in the tested English voice pack. Other packs and model versions are untested.
