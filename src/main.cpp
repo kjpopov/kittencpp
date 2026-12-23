@@ -19,7 +19,10 @@ std::string read_text(std::istream& input) {
 // Publish the WAV only after a successful final header update.
 class Wave {
     std::string temp;
-    std::unique_ptr<FILE, decltype(&std::fclose)> out{nullptr, std::fclose};
+    struct CloseFile {
+        void operator()(FILE* file) const noexcept { std::fclose(file); }
+    };
+    std::unique_ptr<FILE, CloseFile> out;
     uint32_t bytes = 0;
 
 public:
