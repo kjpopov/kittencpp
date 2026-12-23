@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 work="$PWD/build-check"
+offline=0
 mkdir -p "$work"
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64)
@@ -23,6 +24,10 @@ esac
 fetch() {
     local url=$1 file=$2 hash=$3
     if [[ ! -f "$file" ]]; then
+        if [[ $offline == 1 ]]; then
+            echo "Missing cached asset: $file" >&2
+            exit 1
+        fi
         curl --proto '=https' --fail --location --silent --show-error --retry 3 "$url" -o "$file.part"
         mv "$file.part" "$file"
     fi
@@ -51,17 +56,24 @@ lint() {
 
 configure() {
     local conan=(uvx conan@2.36.0)
+    local install=(--build=missing)
+    if [[ $offline == 1 ]]; then
+        conan=(uvx --offline conan@2.36.0)
+        install=(--no-remote --build=never)
+    fi
     "${conan[@]}" profile detect --name "$work/profile" --force
+    "${conan[@]}" export recipes/kitten-text-processing --no-remote
     "${conan[@]}" install . -pr:a "$work/profile" -s:a compiler.cppstd=23 --lockfile=conan.lock \
-        --build=missing -of "$work/deps"
+        "${install[@]}" -of "$work/deps"
 }
 
 test_build() {
-    local dir="$work/$1" sanitize=$2
-    cmake -S . -B "$dir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+    local dir="$work/$1" sanitize=$2 coverage=${3:-OFF}
+    # Re-resolve the package after recipe changes, even if the old version is still cached.
+    cmake -S . -B "$dir" -UKittenTextProcessing_DIR -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
         -DKITTEN_CONAN=ON -DCMAKE_TOOLCHAIN_FILE="$work/deps/conan_toolchain.cmake" \
         -DORT_ROOT="$work/$sdk" -DKITTEN_MODEL_DIR="$work/model" \
-        -DKITTEN_STRICT=ON -DKITTEN_SANITIZE="$sanitize"
+        -DKITTEN_STRICT=ON -DKITTEN_SANITIZE="$sanitize" -DKITTEN_COVERAGE="$coverage"
     cmake --build "$dir" --parallel 4
     if [[ "$sanitize" == ON && $(uname -s) == Linux ]]; then
         export ASAN_OPTIONS=detect_leaks=1
@@ -69,10 +81,38 @@ test_build() {
     ctest --test-dir "$dir" --output-on-failure --no-tests=error --timeout 180
 }
 
+coverage() {
+    local dir="$work/coverage" compiler cov profdata
+    mkdir -p "$dir"
+    rm -f "$dir"/*.profraw "$dir/lcov.info"
+    LLVM_PROFILE_FILE="$dir/%m-%p.profraw" test_build coverage OFF ON
+    # Raw profiles are version-specific. Use the Clang selected by CMake.
+    IFS= read -r compiler < "$dir/coverage-compiler.txt"
+    if [[ $(uname -s) == Darwin ]]; then
+        cov=$("$compiler" -print-prog-name=llvm-cov)
+        profdata=$("$compiler" -print-prog-name=llvm-profdata)
+    else
+        local version
+        version=$("$compiler" -dumpversion)
+        cov=$(command -v "llvm-cov-${version%%.*}" || command -v llvm-cov)
+        profdata=$(command -v "llvm-profdata-${version%%.*}" || command -v llvm-profdata)
+    fi
+    "$profdata" merge -sparse "$dir"/*.profraw -o "$dir/merged.profdata"
+    # All three executables link the same instrumented library. Only report our sources.
+    local args=("$dir/kittencpp" -object "$dir/kitten_test" -object "$dir/frontend_test"
+                -instr-profile="$dir/merged.profdata" -sources "$PWD/src" "$PWD/include")
+    "$cov" report "${args[@]}"
+    "$cov" export -format=lcov "${args[@]}" > "$dir/lcov.info"
+    grep -q '^DA:' "$dir/lcov.info"
+}
+
 case "${1:-all}" in
     all) lint; assets; configure; test_build release OFF
         uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.cpp
-        test_build sanitize ON ;;
+        test_build sanitize ON
+        coverage ;;
     release) assets; configure; test_build release OFF ;;
-    *) echo 'Usage: ./check.sh [all|release]' >&2; exit 2 ;;
+    coverage) assets; configure; coverage ;;
+    offline) offline=1; assets; configure; test_build release OFF ;;
+    *) echo 'Usage: ./check.sh [all|release|coverage|offline]' >&2; exit 2 ;;
 esac

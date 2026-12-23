@@ -26,3 +26,5 @@ coderabbit review --base origin/main --agent
 ```
 
 Run the full script even if `./check.sh release` passed. After pushing, check the GitHub Actions results, including Linux leak detection and CodeQL. Keep CodeRabbit local; never add its credentials to the workflow.
+
+Hosted macOS checks are optional. Leave them to the maintainer unless explicitly requested. Local `./check.sh` is still required on macOS.

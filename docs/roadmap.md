@@ -18,7 +18,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ### Native text normalization
 
-- [ ] Package [Kitten Text Processing](https://github.com/KittenML/kitten-text-processing) with a pinned Conan recipe. Start with the English grammar, document offline builds and include Apache-2.0, NeMo and Sacremoses notices.
+- [x] Package [Kitten Text Processing](https://github.com/KittenML/kitten-text-processing) with a pinned Conan recipe. Start with the English grammar, document offline builds and include Apache-2.0, NeMo and Sacremoses notices.
 - [ ] Normalize visible text after Markdown parsing. Map each expanded phrase back to the original UTF-8 range so `$12.50` can be highlighted as a single amount. Test emphasis, links, punctuation and chunk boundaries.
 
 ## P1 · English pronunciation
@@ -41,6 +41,7 @@ Keep the existing positional CLI working as commands are added.
 ## P1 · Quality and performance
 
 - [x] Lock Conan dependencies and share build, lint, dependency and sanitizer checks between local development and CI.
+- [x] Generate LLVM coverage for the library and CLI, publish Linux reports to Codecov and link the dashboard from the README badge.
 - [ ] Build a small regression corpus for pronunciation, skipped words, long silences and timestamp drift against aligned speech.
 - [ ] `benchmark`: add `--repeat`, `--tokens-only` and JSON diagnostics via `--report`. Record model load, time to first audio, normalization, phonemization and inference times, peak memory, audio duration, real-time factor, chunk sizes and longest silence.
 - [ ] Compare INT8 and INT4 Mini on the same hardware, voices and documents. Publish quality samples, model size, speed and memory results.

@@ -18,24 +18,17 @@ concurrency:
 jobs:
   checks:
     name: C++23 / ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Linux Clang
-            os: ubuntu-24.04
-            cc: clang
-            cxx: clang++
-            mode: all
-          - name: macOS Apple Clang
-            os: macos-15
             cc: clang
             cxx: clang++
             mode: all
           - name: Linux GCC
-            os: ubuntu-24.04
             cc: gcc
             cxx: g++
             mode: release
@@ -47,10 +40,50 @@ jobs:
         with:
           version: '0.13.5'
           enable-cache: false
+      - name: Ensure LLVM coverage tools match Clang
+        if: matrix.cc == 'clang'
+        run: |
+          major=$(clang++ -dumpversion | cut -d. -f1)
+          if ! command -v "llvm-cov-$major" || ! command -v "llvm-profdata-$major"; then
+            sudo apt-get update
+            sudo apt-get install -y "llvm-$major"
+          fi
       - run: ./check.sh "${{ matrix.mode }}"
         env:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.cc == 'clang'
+        with:
+          name: coverage
+          path: build-check/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
+
+  codecov:
+    name: Codecov
+    needs: checks
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: build-check/coverage
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: build-check/coverage/lcov.info
+          disable_search: true
+          plugins: noop
+          fail_ci_if_error: true
 
   codeql:
     name: CodeQL / ${{ matrix.language }}
