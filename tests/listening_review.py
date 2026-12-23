@@ -47,6 +47,11 @@ class ListeningReview(unittest.TestCase):
         self.generate('--group', 'label', 'cue', self.clip, expected=2)
         self.assertFalse(self.page.exists())
 
+    def test_chunk_extends_beyond_riff(self):
+        self.clip.write_bytes(b'RIFF\x0c\0\0\0WAVEJUNK\x40\0\0\0')
+        self.generate('--group', 'label', 'cue', self.clip, expected=2)
+        self.assertFalse(self.page.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -35,7 +35,8 @@ def render(title, groups):
                     if not frames or not audio.getframerate() or size > len(data) or len(audio.readframes(frames)) != size:
                         raise ValueError('Empty or incomplete audio')
                     seconds = frames / audio.getframerate()
-            except (EOFError, wave.Error, ValueError) as error:
+            # wave raises RuntimeError when a chunk extends past its RIFF container.
+            except (EOFError, wave.Error, ValueError, RuntimeError) as error:
                 raise ValueError(f'Expected a complete PCM WAV: {path}') from error
             count += 1
             name = escape(path.name)
