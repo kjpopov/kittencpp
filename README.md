@@ -33,7 +33,9 @@ The [local recipe](recipes/kitten-text-processing/conanfile.py) verifies the sou
 
 Run `./check.sh` before pushing. It runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, and a second build with AddressSanitizer and UndefinedBehaviorSanitizer. Both builds run the English voice, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
 
-CI runs the full checks with Clang on Linux and Apple Clang on macOS, plus a GCC release build on Linux. GitHub runs CodeQL on C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
+CI runs the full checks with Clang and a GCC release build on Linux. GitHub runs CodeQL on C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
+
+Hosted **macOS checks** are optional and manual. For releases or large changes, choose **Actions → macOS checks → Run workflow** and select a branch, or run `gh workflow run macos.yml --ref main` (replace `main` with a branch or tag containing the workflow). This runs `./check.sh all` with Apple Clang independently of regular CI.
 
 To update dependencies after the initial build, edit `conanfile.txt` or the local recipe, then regenerate the lockfile:
 

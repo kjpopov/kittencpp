@@ -18,24 +18,17 @@ concurrency:
 jobs:
   checks:
     name: C++23 / ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Linux Clang
-            os: ubuntu-24.04
-            cc: clang
-            cxx: clang++
-            mode: all
-          - name: macOS Apple Clang
-            os: macos-15
             cc: clang
             cxx: clang++
             mode: all
           - name: Linux GCC
-            os: ubuntu-24.04
             cc: gcc
             cxx: g++
             mode: release
