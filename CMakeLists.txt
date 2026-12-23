@@ -32,7 +32,13 @@ endif()
 find_path(ORT_INCLUDE onnxruntime_cxx_api.h HINTS ${ORT_ROOT}/include PATH_SUFFIXES onnxruntime REQUIRED)
 find_library(ORT_LIB onnxruntime HINTS ${ORT_ROOT}/lib REQUIRED)
 
-add_library(kitten STATIC src/kitten.cpp src/frontend.cpp)
+find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+add_custom_command(OUTPUT entities.inc
+  COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/entities.py" "${CMAKE_CURRENT_BINARY_DIR}/entities.inc"
+  DEPENDS tools/entities.py
+  VERBATIM)
+add_library(kitten STATIC src/kitten.cpp src/frontend.cpp "${CMAKE_CURRENT_BINARY_DIR}/entities.inc")
+target_include_directories(kitten PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(kitten PUBLIC cxx_std_23)
 target_include_directories(kitten PUBLIC include)
 target_include_directories(kitten SYSTEM PRIVATE ${ORT_INCLUDE})
