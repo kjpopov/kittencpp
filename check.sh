@@ -82,19 +82,21 @@ test_build() {
 }
 
 coverage() {
-    local dir="$work/coverage" cov profdata
-    if [[ $(uname -s) == Darwin ]]; then
-        cov=$(xcrun --find llvm-cov)
-        profdata=$(xcrun --find llvm-profdata)
-    else
-        local version
-        version=$("${CXX:-clang++}" -dumpversion)
-        cov=$(command -v "llvm-cov-${version%%.*}" || command -v llvm-cov)
-        profdata=$(command -v "llvm-profdata-${version%%.*}" || command -v llvm-profdata)
-    fi
+    local dir="$work/coverage" compiler cov profdata
     mkdir -p "$dir"
     rm -f "$dir"/*.profraw "$dir/lcov.info"
     LLVM_PROFILE_FILE="$dir/%m-%p.profraw" test_build coverage OFF ON
+    # Raw profiles are version-specific. CMake can cache a different Clang from CXX.
+    compiler=$(sed -n 's/^CMAKE_CXX_COMPILER:[^=]*=//p' "$dir/CMakeCache.txt")
+    if [[ $(uname -s) == Darwin ]]; then
+        cov=$("$compiler" -print-prog-name=llvm-cov)
+        profdata=$("$compiler" -print-prog-name=llvm-profdata)
+    else
+        local version
+        version=$("$compiler" -dumpversion)
+        cov=$(command -v "llvm-cov-${version%%.*}" || command -v llvm-cov)
+        profdata=$(command -v "llvm-profdata-${version%%.*}" || command -v llvm-profdata)
+    fi
     "$profdata" merge -sparse "$dir"/*.profraw -o "$dir/merged.profdata"
     # All three executables link the same instrumented library. Only report our sources.
     local args=("$dir/kittencpp" -object "$dir/kitten_test" -object "$dir/frontend_test"
