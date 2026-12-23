@@ -13,7 +13,9 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 ## P0 · Speech and document correctness
 
 - [x] Preserve word starts at chunk joins. Detect leading silence from the waveform, keep a short lead-in and adjust sample ranges after trimming. Check all 11 voices and compare `stream` with `speak` across joins.
-- [ ] Listen for clipped syllables at chunk joins across voices. Include Otis at 1× starting a new chunk with “Every reader noticed.”
+- [x] Listen for clipped syllables at chunk joins across all 11 voices. Include Otis at 1× starting a new chunk with “Every reader noticed.”
+- [x] Support randomized [blind A/B listening reviews](CONTRIBUTING.md#blind-ab-comparisons) with a separate local answer key and anonymous sample labels.
+- [ ] Follow up on the first listening review: retest “without” in complete sentences, check voice consistency across joins and compare pause lengths with identical surrounding speech.
 
 - [x] Read `hel**lo**` as one word while retaining its original byte range.
 - [x] Decode numeric and named HTML entities in Markdown, including `&#65;` and `&eacute;`.

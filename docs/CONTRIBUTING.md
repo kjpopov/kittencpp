@@ -26,6 +26,20 @@ python3 -I tools/listening_review.py --name pacing --title 'Reading pace' \
 
 Repeat `--group` with a label, cue and filenames for other comparisons. Each page embeds up to 32 MiB of WAVs and needs a unique name. Open `build-listening/pacing.html`, enter feedback, and generate and copy the prompt before closing the tab. Notes are temporary. The prompt includes all filenames, cues and feedback. Keep the page private because it contains the recordings. See the [listening-review skill](../.agents/skills/listening-review/SKILL.md) for the review workflow.
 
+### Blind A/B comparisons
+
+Use `--pair` for preference tests. Repeat it for additional pairs. Keep labels and questions neutral and vary one thing at a time.
+
+```sh
+python3 -I tools/listening_review.py --name rhythm --title 'Reading rhythm' \
+  --pair 'Sentence break' 'Which pause sounds more natural after “boat”?' \
+  build-listening/first.wav build-listening/second.wav
+```
+
+The generator shuffles the pairs and independently assigns A and B within each pair. Reloading keeps the same assignments. Generate a fresh page per listener. Share only the HTML. It embeds the audio without source filenames, WAV metadata or visible durations. Titles, labels and cues are visible. Recognizable voices or differences in the audio can still give a variant away.
+
+Replay A and B as needed. Choose A, B, **No preference** or **Unsure**, or skip the pair. The copied prompt includes the session ID and numbered responses. After collecting feedback, use `build-listening/keys/<session>.json` to match each pair number and cue to the original files. Keep this key local; losing it means the assignments cannot be recovered from the report alone.
+
 ## Local checks
 
 The full checks require Clang and matching `llvm-cov` and `llvm-profdata` tools. Apple supplies these with the command line tools. On Ubuntu 24.04 install `clang llvm` and run `CC=clang CXX=clang++ ./check.sh` from a clean build directory.
