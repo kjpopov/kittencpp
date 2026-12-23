@@ -69,7 +69,8 @@ configure() {
 
 test_build() {
     local dir="$work/$1" sanitize=$2
-    cmake -S . -B "$dir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+    # Re-resolve the package after recipe changes, even if the old version is still cached.
+    cmake -S . -B "$dir" -UKittenTextProcessing_DIR -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
         -DKITTEN_CONAN=ON -DCMAKE_TOOLCHAIN_FILE="$work/deps/conan_toolchain.cmake" \
         -DORT_ROOT="$work/$sdk" -DKITTEN_MODEL_DIR="$work/model" \
         -DKITTEN_STRICT=ON -DKITTEN_SANITIZE="$sanitize"

@@ -4,7 +4,7 @@
         "zlib/1.4#f51abf05ab684e2283b6d4c1243b624f%1793979742.583",
         "md4c/0.6.0#8450c67e30ae40ba3bf891f9a962cbd8%1793723485.288",
         "libzip/1.12.1#9b33be4375ff53a51830a9d6cf3bc89e%1793029556.565",
-        "kitten-text-processing/0.1.0#e1a2081e7eeffa7fec60286972ea1388%1798046194.050528",
+        "kitten-text-processing/0.1.0#a71ada2e78092dda943b86895ad996d7%1798046879.871298",
         "json-c/0.18#d3e85078359ab5ceaeb0504ed74a083e%1743412206.39"
     ],
     "build_requires": [],
