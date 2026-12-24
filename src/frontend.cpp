@@ -494,9 +494,13 @@ struct Context {
         const auto one_of = [](string_view s, std::initializer_list<string_view> choices) {
             return std::ranges::find(choices, s) != choices.end();
         };
-        const auto verb =
-            one_of(prev, {"will", "would", "can", "could", "should", "must", "may", "might", "please", "to", "do",
-                          "does", "did", "don't", "doesn't", "didn't", "i'll", "we'll", "they'll"});
+        const auto auxiliary = [&](string_view s) {
+            return one_of(s, {"will",   "would",    "can",       "could",    "should", "must",  "may",     "might",
+                              "please", "to",       "do",        "does",     "did",    "don't", "doesn't", "didn't",
+                              "i'll",   "you'll",   "he'll",     "she'll",   "it'll",  "we'll", "they'll", "won't",
+                              "can't",  "couldn't", "shouldn't", "wouldn't", "mustn't"});
+        };
+        const bool verb = auxiliary(prev);
         if (word == "wind") {
             if (verb || one_of(next, {"up", "down", "the", "a", "your", "my", "it"})) return {};
             if (one_of(prev, {"the", "a", "in", "cold", "strong", "warm", "light", "gentle", "high", "cool", "north",
@@ -521,12 +525,17 @@ struct Context {
                               one_of(prev, {"i", "you", "he", "she", "we", "they"});
         if (verb || question || (prev.empty() && one_of(next, {"the", "this", "these"}))) return "ɹˈid";
         // The present tense after he, she or it would be “reads”.
-        // Look past frequency adverbs, but stop at the nearest subject.
+        // Skip intervening adverbs without treating them all as signs of a habit.
         const auto frequency = [&](string_view s) {
             return one_of(s, {"daily", "weekly", "regularly", "always", "usually", "often", "sometimes"});
         };
-        const auto subject = std::ranges::find_if_not(left, frequency);
-        if (subject != left.end() && one_of(*subject, {"he", "she", "it"})) return {};
+        const auto before = std::ranges::find_if_not(left, [&](string_view s) {
+            return s.ends_with("ly") || frequency(s) || one_of(s, {"never", "just", "still", "already", "not"});
+        });
+        if (before != left.end()) {
+            if (auxiliary(*before)) return "ɹˈid";
+            if (one_of(*before, {"he", "she", "it"})) return {};
+        }
         bool habit = false;
         const auto time = [&](string_view a, string_view b) {
             const bool period =
@@ -537,7 +546,8 @@ struct Context {
         for (size_t i = 0; i < left.size(); ++i) {
             const auto& cue = left[i];
             if (one_of(cue, {"and", "but", "or"})) break;
-            if (one_of(cue, {"have", "has", "had", "i've", "we've", "they've", "was", "were", "been"}) ||
+            if (one_of(cue, {"have", "has", "had", "i've", "you've", "he's", "she's", "it's", "we've", "they've",
+                             "haven't", "hasn't", "hadn't", "was", "were", "been"}) ||
                 time(cue, i ? string_view(left[i - 1]) : string_view{}))
                 return {};
         }

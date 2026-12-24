@@ -48,6 +48,14 @@ int main(int argc, char** argv) try {
     reading("I read every day.", "read", "ɹˈid", "context");
     reading("He read every day.", "read", "ɹˈɛd", "builtin");
     reading("She often read at night.", "read", "ɹˈɛd", "builtin");
+    reading("She carefully read a chapter every morning.", "read", "ɹˈɛd", "builtin");
+    reading("She will carefully read every page.", "read", "ɹˈid", "context");
+    reading("I carefully read a chapter.", "read", "ɹˈɛd", "builtin");
+    reading("You’ve read every day.", "read", "ɹˈɛd", "builtin");
+    reading("She's read every day.", "read", "ɹˈɛd", "builtin");
+    reading("He's read every morning.", "read", "ɹˈɛd", "builtin");
+    reading("It's read regularly.", "read", "ɹˈɛd", "builtin");
+    reading("We haven't read every day.", "read", "ɹˈɛd", "builtin");
     reading("She can read every day.", "read", "ɹˈid", "context");
     reading("She knows I read every day.", "read", "ɹˈid", "context");
     reading("We often read together.", "read", "ɹˈid", "context");
