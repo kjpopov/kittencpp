@@ -506,6 +506,8 @@ struct Context {
                 return "wˈɪnd";
         }
         if (word == "lead") {
+            // In “Can lead be recycled?” the metal is the subject.
+            if (verb && one_of(next, {"be", "cause", "harm", "affect", "melt", "damage"})) return {};
             if (prev == "to" && one_of(left[1], {"exposure", "exposed", "allergic"})) return {};
             if (one_of(next,
                        {"paint", "pipes", "pipe", "poisoning", "exposure", "dust", "levels", "metal", "ore", "acid"}))
@@ -518,13 +520,18 @@ struct Context {
         const bool question = one_of(left[1], {"did", "do", "does", "will", "can", "should"}) &&
                               one_of(prev, {"i", "you", "he", "she", "we", "they"});
         if (verb || question || (prev.empty() && one_of(next, {"the", "this", "these"}))) return "ɹˈid";
+        // The present tense after he, she or it would be “reads”.
+        // Look past frequency adverbs, but stop at the nearest subject.
+        const auto frequency = [&](string_view s) {
+            return one_of(s, {"daily", "weekly", "regularly", "always", "usually", "often", "sometimes"});
+        };
+        const auto subject = std::ranges::find_if_not(left, frequency);
+        if (subject != left.end() && one_of(*subject, {"he", "she", "it"})) return {};
         bool habit = false;
         const auto time = [&](string_view a, string_view b) {
             const bool period =
                 one_of(b, {"day", "night", "morning", "evening", "afternoon", "week", "weekend", "month", "year"});
-            if (one_of(a, {"daily", "weekly", "regularly", "always", "usually", "often", "sometimes"}) ||
-                (period && one_of(a, {"each", "every"})))
-                habit = true;
+            if (frequency(a) || (period && one_of(a, {"each", "every"}))) habit = true;
             return a == "yesterday" || a == "ago" || (a == "last" && period);
         };
         for (size_t i = 0; i < left.size(); ++i) {

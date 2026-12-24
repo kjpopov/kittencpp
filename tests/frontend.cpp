@@ -46,6 +46,10 @@ int main(int argc, char** argv) try {
     };
     reading("I read a chapter every morning.", "read", "ɹˈid", "context");
     reading("I read every day.", "read", "ɹˈid", "context");
+    reading("He read every day.", "read", "ɹˈɛd", "builtin");
+    reading("She often read at night.", "read", "ɹˈɛd", "builtin");
+    reading("She can read every day.", "read", "ɹˈid", "context");
+    reading("She knows I read every day.", "read", "ɹˈid", "context");
     reading("We often read together.", "read", "ɹˈid", "context");
     reading("I will re**ad** tomorrow.", "re**ad", "ɹˈid", "context");
     reading("I read yesterday.", "read", "ɹˈɛd", "builtin");
@@ -57,6 +61,9 @@ int main(int argc, char** argv) try {
     reading("I will `read` every day.", "read", "ɹˈɛd", "builtin");
     reading("I read every day.", "read", "ɹˈɛd", "user", {{"read", {"ɹˈɛd", "user"}}});
     reading("She will [lead](url) the team tomorrow.", "lead", "lˈid", "context");
+    reading("Can lead be recycled?", "lead", "lˈɛd", "builtin");
+    reading("Does lead cause illness?", "lead", "lˈɛd", "builtin");
+    reading("She can lead the team.", "lead", "lˈid", "context");
     reading("The lead singer.", "lead", "lˈid", "context");
     reading("Exposure to lead paint.", "lead", "lˈɛd", "builtin");
     reading("A cold wind swept across the harbor.", "wind", "wˈɪnd", "context");
