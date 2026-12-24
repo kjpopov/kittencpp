@@ -48,7 +48,7 @@ assets() {
 lint() {
     uvx --from shellcheck-py==0.12.0.1 shellcheck check.sh
     uvx --from actionlint-py==1.7.12.25 actionlint
-    uvx clang-format@23.1.8 --dry-run --Werror include/*.hpp src/*.hpp src/*.cpp tests/*.cpp
+    uvx clang-format@23.1.8 --dry-run --Werror include/*.hpp src/*.hpp src/*.cpp tests/*.cpp examples/reader/*.cpp examples/reader/*.hpp
     fetch "https://github.com/google/osv-scanner/releases/download/v2.8.1/$scanner" "$work/$scanner" "$scanner_hash"
     chmod +x "$work/$scanner"
     "$work/$scanner" scan source -L conan.lock
@@ -108,7 +108,7 @@ coverage() {
 
 case "${1:-all}" in
     all) lint; assets; configure; test_build release OFF
-        uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.cpp
+        uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.cpp examples/reader/playback.cpp
         test_build sanitize ON
         coverage ;;
     release) assets; configure; test_build release OFF ;;

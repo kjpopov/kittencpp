@@ -2,6 +2,25 @@
 
 Link the `kitten` CMake target and include [`kitten.hpp`](../include/kitten.hpp). Pass the path to the [model directory](build.md) to `kitten::Engine`. Reuse an engine across requests, calling it from one thread at a time.
 
+## Try the interactive reader
+
+The [Qt example](../examples/reader) opens a local UTF-8 document and shows the original Markdown. Click a word to start reading there, even while another passage is playing. **Stop** cancels generation and clears the device queue. **Read from start** returns to the beginning.
+
+After the [first build](build.md#first-build), install Qt 6.2+ with Widgets, Multimedia and Test (`qt6-base-dev qt6-multimedia-dev` on Ubuntu). On macOS, choose a Qt build compatible with your SDK. Pass `-DCMAKE_PREFIX_PATH=/path/to/Qt/version/macos` on the first CMake command if Qt is outside the default search path.
+
+```sh
+cmake -S . -B build-check/release -DKITTEN_READER=ON
+cmake --build build-check/release --parallel 4
+ctest --test-dir build-check/release -R reader --output-on-failure
+printf '%s\n' '🍏 Café. Pay [**$12.50**](url) now.' > build-check/example.md
+build-check/release/kitten_reader build-check/model build-check/example.md
+```
+
+Try clicking the last digit of `$12.50`. With the English grammar, the whole amount stays highlighted as Eleanor reads it at 1×. The example needs a default output device that accepts mono 24 kHz float audio. Qt is optional; set `-DKITTEN_READER=OFF` to disable the example again.
+
+- The widget maps Qt cursor positions to UTF-8 byte offsets, accounting for emoji and CRLF line endings. The playback cursor follows samples consumed by Qt. Device and Bluetooth latency can still affect what you hear.
+- The app keeps up to three previous chunks and buffers ahead on one worker. A click inside a cached word reuses the audio. Other clicks cancel the worker and start a new interactive stream at the selected byte. The cache belongs to the app and disappears on exit.
+
 ## Generate a recording
 
 ```cpp
