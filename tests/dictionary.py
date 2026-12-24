@@ -59,6 +59,10 @@ with tempfile.TemporaryDirectory() as directory:
     if not keys or [row[0].decode() for row in packed if row[-1] == b"pack:1"] != keys:
         raise RuntimeError("Technology pack entries must resolve as single spoken words")
 
+    defaults = rows("--pack", tech, "--sources", "API CLI JSON YAML NGINX")
+    if [row[-1] for row in defaults] != [b"builtin", b"spelling", b"pack:1", b"pack:1", b"pack:1"]:
+        raise RuntimeError(f"Unexpected technology pack readings: {defaults!r}")
+
     original = wav.read_bytes()
     for path in [app, first, second]:
         copy = path.read_bytes()

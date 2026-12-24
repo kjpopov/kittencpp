@@ -54,7 +54,8 @@ files.packs = {"packs/technology.dict"};
 // Set files.application or files.user to add higher-priority dictionaries.
 auto reader = kitten::Engine::with_dictionaries("build-check/model", files);
 auto result = reader.speak("The API returns JSON.");
-// result.words[1].source == "pack:1"
+// result.words[1].source == "builtin"  (API)
+// result.words[3].source == "pack:1"   (JSON)
 ```
 
 `Word::source` reports the pronunciation chosen for that word in both `stream` and `speak`. Pack numbers start at one and follow `files.packs`. The single-file constructor treats its dictionary as the user layer.

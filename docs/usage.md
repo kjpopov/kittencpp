@@ -51,6 +51,8 @@ Try the optional [technology pack](../packs/technology.dict) with a technical do
   --pack packs/technology.dict --sources 'The API returns JSON.'
 ```
 
+In this example, the model supplies API (`builtin`) and the pack reads JSON as “Jason” (`pack:1`). The pack leaves CLI to the engine’s letter-by-letter spelling.
+
 Add any of these options before the input. The first matching word wins in this order:
 
 1. `--application-dictionary FILE` for readings required by an application.
