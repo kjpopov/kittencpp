@@ -32,7 +32,8 @@ int main(int argc, char** argv) try {
     expect_cancelled([&] { engine.stream(document, "eleanor", 1.f, unexpected, profile, stopped.get_token()); });
     expect_cancelled([&] { engine.speak(document, "eleanor", 1.f, profile, stopped.get_token()); });
 
-    // A callback can request a stop, including on the final chunk.
+    // Stop on the final chunk from the callback itself, or from a controller
+    // thread while the first callback of a longer reading is still active.
     for (const auto& text : {std::string("Hello"), document}) {
         std::stop_source source;
         size_t calls = 0;
@@ -44,15 +45,20 @@ int main(int argc, char** argv) try {
                     if (chunk.samples.empty() || chunk.words.empty() ||
                         (text == document && chunk.words.back().end_byte >= document.size() - sentence.size()))
                         throw std::runtime_error("Unexpected first chunk");
-                    source.request_stop();
+                    if (text == document) {
+                        std::jthread controller([&] { source.request_stop(); });
+                        controller.join();
+                    } else {
+                        source.request_stop();
+                    }
                 },
                 profile, source.get_token());
         });
         if (calls != 1) throw std::runtime_error("Expected one callback");
     }
 
-    // Request a stop from another thread during a long first chunk. Report the
-    // latency without imposing a machine-dependent performance threshold in CI.
+    // Measure a stop during synthesis. A late controller can miss the entire
+    // reading, so neither early callbacks nor normal completion are failures.
     for (bool streaming : {true, false}) {
         std::stop_source source;
         Clock::time_point requested;
@@ -61,17 +67,20 @@ int main(int argc, char** argv) try {
             requested = Clock::now();
             source.request_stop();
         });
-        expect_cancelled([&] {
+        try {
             if (streaming)
-                engine.stream(document, "eleanor", 1.f, unexpected, profile, source.get_token());
+                engine.stream(document, "eleanor", 1.f, [](kitten::Speech&&) {}, profile, source.get_token());
             else
                 engine.speak(document, "eleanor", 1.f, profile, source.get_token());
-        });
-        const auto finished = Clock::now();
-        controller.join();
-        std::cout << (streaming ? "stream" : "speak")
-                  << " stop latency: " << std::chrono::duration<double, std::milli>(finished - requested).count()
-                  << " ms\n";
+        } catch (const kitten::Cancelled&) {
+            const auto finished = Clock::now();
+            controller.join();
+            std::cout << (streaming ? "stream" : "speak")
+                      << " stop latency: " << std::chrono::duration<double, std::milli>(finished - requested).count()
+                      << " ms\n";
+            continue;
+        }
+        std::cout << (streaming ? "stream" : "speak") << " completed before observing cancellation\n";
     }
 
     std::stop_source fresh;
