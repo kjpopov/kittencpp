@@ -14,6 +14,10 @@ coderabbit review --base origin/main --agent
 
 Use the authenticated [CodeRabbit CLI](https://coderabbit.ai/cli) locally. Address relevant findings, commit fixes and rerun verification before every push. Report any blockers. Open your PR against `main` with the problem, solution, commands, results and untested cases. If speech changes, include an example, voice, speed and what to listen for. Leave merging to the maintainer.
 
+## Technology vocabulary
+
+Add terms to [packs/technology.dict](../packs/technology.dict) in alphabetical order using the [dictionary format](usage.md#dictionary-format-version-1). Include a short sentence and the intended reading in your PR. The dictionary test loads the pack and checks every term against the model. Use a listening review for pronunciation choices.
+
 ## Listening reviews
 
 Place short PCM WAVs under the primary checkout’s ignored `build-listening/` directory. From that checkout, use Python 3 to create a self-contained, offline page:

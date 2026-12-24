@@ -11,7 +11,7 @@ void require(bool ok, const char* message) {
 
 int main(int argc, char** argv) try {
     require(argc == 2, "Pass model directory");
-    kitten::Engine engine(argv[1]);
+    kitten::Engine engine(argv[1], {}); // Empty optional dictionary remains unambiguous.
     const std::string text = "  Hello,  world!";
     for (auto voice :
          {"eleanor", "martha", "serena", "iris", "grace", "edith", "diana", "otis", "vincent", "max", "danny"}) {
@@ -23,6 +23,7 @@ int main(int argc, char** argv) try {
         }
         require(peak > .01f, "Silent waveform");
         require(result.words.size() == 2, "Expected two words");
+        require(result.words.front().source == "builtin", "Missing pronunciation source in assembled speech");
         size_t cursor = 0;
         for (const auto& word : result.words) {
             require(text.substr(word.begin_byte, word.end_byte - word.begin_byte) == word.text, "Text mismatch");

@@ -23,7 +23,7 @@ int main(int argc, char** argv) try {
     };
     // Resume within a formatted word. Every expansion must stay in one span,
     // including the last and first words on either side of each chunk join.
-    const kitten::Overrides overrides{{"api", "ˈA pˈi ˈI"}, {"one", "tˈu"}};
+    const kitten::Overrides overrides{{"api", {"ˈA pˈi ˈI", "pack:2"}}, {"one", {"tˈu", "user"}}};
     const auto spoken_api = tokens("ay pee eye");
     std::string repeated = "Skip. ";
     for (int i = 0; i < 40; ++i) repeated += "A**PI** ";
@@ -34,7 +34,7 @@ int main(int argc, char** argv) try {
             ++chunks;
             for (const auto& span : chunk.spans) {
                 const auto begin = 6 + seen++ * 8;
-                if (span.begin_byte != begin || span.end_byte != begin + 5 ||
+                if (span.begin_byte != begin || span.end_byte != begin + 5 || span.source != "pack:2" ||
                     !std::equal(chunk.ids.data() + span.first, chunk.ids.data() + span.last, spoken_api.begin() + 1,
                                 spoken_api.end() - 3))
                     throw std::runtime_error("Split or mispronounced an override");
@@ -99,7 +99,7 @@ int main(int argc, char** argv) try {
     size_t price_chunks = 0, prices_seen = 0;
     kitten::encode(prices, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
         ++price_chunks;
-        for (auto span : chunk.spans) {
+        for (const auto& span : chunk.spans) {
             const auto begin = prices_seen++ * (amount.size() + 1);
             if (span.begin_byte != begin || span.end_byte != begin + amount.size() - 2)
                 throw std::runtime_error("Lost price range across chunk boundary");
@@ -110,7 +110,7 @@ int main(int argc, char** argv) try {
     const auto boundary = std::string(31, 'w') + "&fjlig;ord";
     std::vector<std::string_view> ranges;
     kitten::encode(boundary, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
-        for (auto span : chunk.spans)
+        for (const auto& span : chunk.spans)
             ranges.push_back(std::string_view(boundary).substr(span.begin_byte, span.end_byte - span.begin_byte));
     });
     if (ranges.size() != 2 || ranges[0] != boundary.substr(0, 31) || ranges[1] != "&fjlig;ord")
@@ -170,7 +170,7 @@ int main(int argc, char** argv) try {
             [&](const kitten::Tokens& chunk) {
                 if (chunk.ids.size() > 512 || chunk.spans.empty()) throw std::runtime_error("Invalid chunk");
                 sizes.push_back(chunk.spans.size());
-                for (auto span : chunk.spans) {
+                for (const auto& span : chunk.spans) {
                     if (span.begin_byte < cursor || span.end_byte > input.size() || span.begin_byte >= span.end_byte ||
                         span.first >= span.last || span.last > chunk.ids.size() - 2)
                         throw std::runtime_error("Invalid source range");

@@ -42,6 +42,26 @@ EOF
 
 The last timing row covers `A**PI` in the source and all three spoken letters in the recording. You can combine `--dictionary` and `--profile` in either order before the text, `--file` or `-`.
 
+### Layer dictionaries and domain packs
+
+Try the optional [technology pack](../packs/technology.dict) with a technical document:
+
+```sh
+./build-check/release/kittencpp build-check/model eleanor build-check/tech.wav \
+  --pack packs/technology.dict --sources 'The API returns JSON.'
+```
+
+Add any of these options before the input. The first matching word wins in this order:
+
+1. `--application-dictionary FILE` for readings required by an application.
+2. `--dictionary FILE` for your personal preferences.
+3. `--pack FILE` for domain vocabulary. Repeat this option to load more packs. Earlier packs take priority.
+4. The model's built-in English dictionary, then compound splitting and spelling.
+
+All files are local version 1 dictionaries. The engine checks every entry, even when another file takes priority. For example, to read SQL as “sequel”, add `SQL say sequel` to your personal dictionary. You can keep using the technology pack unchanged.
+
+`--sources` adds a `source` column to the timing rows: `application`, `user`, `pack:1` (first pack), `pack:2` (second pack), `builtin`, `compound`, `spelling` or `generated` (numbers, symbols and normalized phrases). The default output keeps its five columns.
+
 ### Dictionary format, version 1
 
 Save a UTF-8 file up to 1 MiB with `kitten-dictionary 1` on line 1. Use LF or CRLF and single spaces between fields. Empty lines after the header are fine. Each entry has one of two forms:

@@ -80,20 +80,34 @@ public:
 int main(int argc, char** argv) try {
     auto usage = [] {
         std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav [--profile adaptive|interactive|narration] "
-                     "[--dictionary FILE] ('Text to speak.' | --file INPUT.md | -)\n";
+                     "[--application-dictionary FILE] [--dictionary FILE] [--pack FILE]... [--sources] "
+                     "('Text to speak.' | --file INPUT.md | -)\n";
         return 2;
     };
     int input = 4;
     auto profile = kitten::ReadingProfile::adaptive;
     bool profile_selected = false;
-    std::filesystem::path dictionary;
+    kitten::Dictionaries dictionaries;
+    bool sources = false;
     while (input < argc) {
         const std::string_view option(argv[input]);
-        if (option != "--profile" && option != "--dictionary") break;
+        if (option == "--sources") {
+            if (sources) return usage();
+            sources = true;
+            ++input;
+            continue;
+        }
+        if (option != "--profile" && option != "--dictionary" && option != "--application-dictionary" &&
+            option != "--pack")
+            break;
         if (argc < input + 3) return usage();
         const std::string_view value(argv[input + 1]);
-        if (option == "--dictionary") {
-            if (!dictionary.empty() || value.empty()) return usage();
+        if (value.empty()) return usage();
+        if (option == "--pack") {
+            dictionaries.packs.emplace_back(value);
+        } else if (option != "--profile") {
+            auto& dictionary = option == "--dictionary" ? dictionaries.user : dictionaries.application;
+            if (!dictionary.empty()) return usage();
             dictionary = value;
         } else {
             if (profile_selected) return usage();
@@ -128,22 +142,33 @@ int main(int argc, char** argv) try {
         text = read_text(std::cin);
     else
         text = arg;
-    if (!dictionary.empty() && std::filesystem::exists(argv[3]) && std::filesystem::equivalent(argv[3], dictionary))
-        throw std::runtime_error("Choose a different WAV path from the pronunciation dictionary");
+    if (std::filesystem::exists(argv[3])) {
+        auto check_path = [&](const std::filesystem::path& path) {
+            if (!path.empty() && std::filesystem::equivalent(argv[3], path))
+                throw std::runtime_error("Choose a different WAV path from the pronunciation dictionary");
+        };
+        check_path(dictionaries.application);
+        check_path(dictionaries.user);
+        for (const auto& path : dictionaries.packs) check_path(path);
+    }
     Wave wav(argv[3]);
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
-    kitten::Engine engine(argv[1], dictionary);
+    auto engine = kitten::Engine::with_dictionaries(argv[1], dictionaries);
     auto ready = clock::now();
     size_t samples = 0, chunks = 0;
     engine.stream(
         text, argv[2], 1.f,
         [&](kitten::Speech&& speech) {
             wav.append(speech.samples);
-            if (!chunks++) std::cout << "word\tbegin_byte\tend_byte\tbegin_sample\tend_sample\n";
-            for (const auto& word : speech.words)
+            if (!chunks++)
+                std::cout << "word\tbegin_byte\tend_byte\tbegin_sample\tend_sample" << (sources ? "\tsource\n" : "\n");
+            for (const auto& word : speech.words) {
                 std::cout << word.text << '\t' << word.begin_byte << '\t' << word.end_byte << '\t'
-                          << samples + word.begin_sample << '\t' << samples + word.end_sample << '\n';
+                          << samples + word.begin_sample << '\t' << samples + word.end_sample;
+                if (sources) std::cout << '\t' << word.source;
+                std::cout << '\n';
+            }
             if (!std::cout.flush() || std::ferror(stdout)) throw std::runtime_error("Cannot write timings to stdout");
             samples += speech.samples.size();
             std::cerr << "Chunks: " << chunks << ", audio: " << double(samples) / kitten::sample_rate << " s\n";
