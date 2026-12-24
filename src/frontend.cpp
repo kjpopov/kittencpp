@@ -1,8 +1,11 @@
 #include "frontend.hpp"
 #include "kitten.hpp"
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <deque>
 #include <exception>
+#include <initializer_list>
 #include <json-c/json.h>
 #include <md4c.h>
 #include <span>
@@ -254,6 +257,7 @@ struct Unit {
     bool paragraph_end = false;
     std::string source = "generated";
     std::string spelling{};
+    std::string key{};
 };
 
 #ifdef KITTEN_GRAMMAR_DIR
@@ -330,6 +334,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
           Emit emit, const Overrides& overrides = {}) {
     std::string word, spelling;
     size_t begin = 0, end = 0;
+    bool literal = false;
     auto finish_word = [&] {
         if (word.empty()) return true;
         // An apostrophe belongs to the word only if another letter followed it.
@@ -339,8 +344,9 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
         }
         const auto match = overrides.find(word);
         auto reading = match == overrides.end() ? resolve(lexicon, word) : match->second;
-        word.clear();
         Unit unit{begin, end, std::move(reading.phones)};
+        if (!literal) unit.key = word;
+        word.clear();
         unit.source = std::move(reading.source);
         if (unit.source == "spelling") unit.spelling = std::move(spelling);
         spelling.clear();
@@ -348,6 +354,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
     };
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining, stop);
+        literal = run.literal;
         const auto s = run.text();
         const auto size = s.size();
         for (size_t i = 0; i < size;) {
@@ -473,6 +480,99 @@ size_t resume_offset(string_view text, std::span<const Slice> slices, json_objec
     return result;
 }
 
+// Only use nearby, visible words. A missing cue leaves the model's dictionary
+// reading intact. The left and right windows start with the nearest word.
+struct Context {
+    std::array<std::string, 4> left;
+    std::deque<Unit> words;
+    static constexpr size_t lookahead = 6;
+
+    string_view alternative() const {
+        const auto& word = words.front().key;
+        const auto& prev = left[0];
+        const auto next = words.size() > 1 ? string_view(words[1].key) : string_view{};
+        const auto one_of = [](string_view s, std::initializer_list<string_view> choices) {
+            return std::ranges::find(choices, s) != choices.end();
+        };
+        const auto verb =
+            one_of(prev, {"will", "would", "can", "could", "should", "must", "may", "might", "please", "to", "do",
+                          "does", "did", "don't", "doesn't", "didn't", "i'll", "we'll", "they'll"});
+        if (word == "wind") {
+            if (verb || one_of(next, {"up", "down", "the", "a", "your", "my", "it"})) return {};
+            if (one_of(prev, {"the", "a", "in", "cold", "strong", "warm", "light", "gentle", "high", "cool", "north",
+                              "south", "east", "west"}) ||
+                one_of(next,
+                       {"blows", "blew", "gusts", "speed", "turbine", "turbines", "farm", "power", "energy", "chill"}))
+                return "wˈɪnd";
+        }
+        if (word == "lead") {
+            if (prev == "to" && one_of(left[1], {"exposure", "exposed", "allergic"})) return {};
+            if (one_of(next,
+                       {"paint", "pipes", "pipe", "poisoning", "exposure", "dust", "levels", "metal", "ore", "acid"}))
+                return {};
+            if (verb || one_of(prev, {"i", "you", "we", "they", "take", "took", "taking"}) ||
+                one_of(next, {"the", "us", "them", "me", "singer", "actor", "role", "engineer", "developer", "guitar"}))
+                return "lˈid";
+        }
+        if (word != "read") return {};
+        const bool question = one_of(left[1], {"did", "do", "does", "will", "can", "should"}) &&
+                              one_of(prev, {"i", "you", "he", "she", "we", "they"});
+        if (verb || question || (prev.empty() && one_of(next, {"the", "this", "these"}))) return "ɹˈid";
+        bool habit = false;
+        const auto time = [&](string_view a, string_view b) {
+            const bool period =
+                one_of(b, {"day", "night", "morning", "evening", "afternoon", "week", "weekend", "month", "year"});
+            if (one_of(a, {"daily", "weekly", "regularly", "always", "usually", "often", "sometimes"}) ||
+                (period && one_of(a, {"each", "every"})))
+                habit = true;
+            return a == "yesterday" || a == "ago" || (a == "last" && period);
+        };
+        for (size_t i = 0; i < left.size(); ++i) {
+            const auto& cue = left[i];
+            if (one_of(cue, {"and", "but", "or"})) break;
+            if (one_of(cue, {"have", "has", "had", "i've", "we've", "they've", "was", "were", "been"}) ||
+                time(cue, i ? string_view(left[i - 1]) : string_view{}))
+                return {};
+        }
+        for (size_t i = 1; i < words.size(); ++i) {
+            const auto& cue = words[i].key;
+            if (one_of(cue, {"and", "but", "or"})) break;
+            if (time(cue, i + 1 < words.size() ? string_view(words[i + 1].key) : string_view{})) return {};
+        }
+        return habit ? "ɹˈid"sv : string_view{};
+    }
+
+    // Resolve before chunk planning and resume filtering, so a click or a
+    // chunk boundary cannot erase a word's context. Never buffer a full clause.
+    template <class Emit> void drain(bool boundary, const Emit& emit) {
+        while (!words.empty()) {
+            auto& first = words.front();
+            if (first.source == "builtin" && (first.key == "read" || first.key == "lead" || first.key == "wind")) {
+                if (!boundary && words.size() <= lookahead) return;
+                if (const auto phones = alternative(); !phones.empty()) {
+                    first.phones = phones;
+                    first.source = "context";
+                }
+            }
+            std::shift_right(left.begin(), left.end(), 1);
+            left.front() = std::move(first.key);
+            emit(std::move(first));
+            words.pop_front();
+        }
+    }
+
+    template <class Emit> void push(Unit unit, const Emit& emit) {
+        if (unit.key.empty()) {
+            drain(true, emit);
+            left = {};
+            emit(std::move(unit));
+        } else {
+            words.push_back(std::move(unit));
+            drain(false, emit);
+        }
+    }
+};
+
 struct WordTokens {
     size_t begin, end;
     std::vector<int64_t> ids;
@@ -543,34 +643,39 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         emit(chunk);
         if (profile == ReadingProfile::adaptive) budget = narration;
     };
+    auto append = [&](Unit unit) {
+        if (unit.punctuation) {
+            if (pending.empty()) return;
+            auto& word = pending.back();
+            if (!word.mark) ++total;
+            if (!word.mark || ",;:"sv.find(word.mark) != string_view::npos) word.mark = unit.punctuation;
+            word.block_end |= unit.block_end;
+            return;
+        }
+        if (unit.end <= offset) return;
+        // Wait for all punctuation on the preceding word before choosing a break.
+        while (total >= budget.target + budget.min_tail) flush();
+        // Preserve case across Markdown. Avoid guessing at initialisms and consonant strings.
+        const auto& word = unit.spelling;
+        if (g2p && word.size() >= 3 && word.find_first_of("abcdefghijklmnopqrstuvwxyz") != word.npos &&
+            word.find_first_of("aeiouyAEIOUY") != word.npos) {
+            if (auto phones = g2p(word, stop); !phones.empty()) {
+                unit.phones = std::move(phones);
+                unit.source = "g2p";
+            }
+        }
+        pending.push_back({unit.begin, unit.end, phoneme_ids(vocab, unit.phones), unit.source});
+        total += pending.back().cost();
+    };
+    Context context;
     scan(
         text, slices, lexicon, stop,
         [&](Unit unit) {
-            if (unit.punctuation) {
-                if (pending.empty()) return true;
-                auto& word = pending.back();
-                if (!word.mark) ++total;
-                if (!word.mark || ",;:"sv.find(word.mark) != string_view::npos) word.mark = unit.punctuation;
-                word.block_end |= unit.block_end;
-                return true;
-            }
-            if (unit.end <= offset) return true;
-            // Wait for all punctuation on the preceding word before choosing a break.
-            while (total >= budget.target + budget.min_tail) flush();
-            // Preserve case across Markdown. Avoid guessing at initialisms and consonant strings.
-            const auto& word = unit.spelling;
-            if (g2p && word.size() >= 3 && word.find_first_of("abcdefghijklmnopqrstuvwxyz") != word.npos &&
-                word.find_first_of("aeiouyAEIOUY") != word.npos) {
-                if (auto phones = g2p(word, stop); !phones.empty()) {
-                    unit.phones = std::move(phones);
-                    unit.source = "g2p";
-                }
-            }
-            pending.push_back({unit.begin, unit.end, phoneme_ids(vocab, unit.phones), unit.source});
-            total += pending.back().cost();
+            context.push(std::move(unit), append);
             return true;
         },
         overrides);
+    context.drain(true, append);
     check_stop(stop);
     if (pending.empty() && resume.byte == 0) throw std::runtime_error("No speakable English text in input");
     while (!pending.empty()) flush();

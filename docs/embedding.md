@@ -58,7 +58,7 @@ auto result = reader.speak("The API returns JSON.");
 // result.words[3].source == "pack:1"   (JSON)
 ```
 
-`Word::source` reports the pronunciation chosen for that word in both `stream` and `speak`. Pack numbers start at one and follow `files.packs`. The single-file constructor treats its dictionary as the user layer.
+`Word::source` reports the pronunciation chosen for that word in both `stream` and `speak`. A [contextual reading](usage.md#contextual-pronunciation) has source `context`. When resuming inside a word, the engine can use earlier words from the same passage even though playback skips them. Pack numbers start at one and follow `files.packs`. The single-file constructor treats its dictionary as the user layer.
 
 ### Configure neural pronunciation
 

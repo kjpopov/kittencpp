@@ -21,6 +21,87 @@ int main(int argc, char** argv) try {
                        [&](const kitten::Tokens& chunk) { ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end()); });
         return ids;
     };
+    // Verify the actual phoneme tokens, including unchanged or ambiguous readings.
+    auto reading = [&](std::string_view text, std::string_view word, std::string_view phones, std::string_view source,
+                       const kitten::Overrides& custom = {}) {
+        const auto begin = text.find(word);
+        const auto expected = kitten::phoneme_ids(vocab.get(), phones);
+        for (size_t offset : {size_t{0}, begin + 1}) {
+            bool found = false;
+            kitten::encode(
+                text, lexicon.get(), vocab.get(),
+                [&](const kitten::Tokens& chunk) {
+                    for (const auto& span : chunk.spans) {
+                        if (span.begin_byte != begin) continue;
+                        if (span.end_byte != begin + word.size() || span.source != source ||
+                            !std::equal(chunk.ids.data() + span.first, chunk.ids.data() + span.last, expected.begin(),
+                                        expected.end()))
+                            throw std::runtime_error("Unexpected pronunciation in: " + std::string(text));
+                        found = true;
+                    }
+                },
+                kitten::ReadingProfile::interactive, {}, {offset}, custom);
+            if (!found) throw std::runtime_error("Missing word: " + std::string(word));
+        }
+    };
+    reading("I read a chapter every morning.", "read", "ɹˈid", "context");
+    reading("I read every day.", "read", "ɹˈid", "context");
+    reading("We often read together.", "read", "ɹˈid", "context");
+    reading("I will re**ad** tomorrow.", "re**ad", "ɹˈid", "context");
+    reading("I read yesterday.", "read", "ɹˈɛd", "builtin");
+    reading("Yesterday I read every page.", "read", "ɹˈɛd", "builtin");
+    reading("I have read every book.", "read", "ɹˈɛd", "builtin");
+    reading("I read every evening last week.", "read", "ɹˈɛd", "builtin");
+    reading("I read. Every day is different.", "read", "ɹˈɛd", "builtin");
+    reading("I read [here](every-day).", "read", "ɹˈɛd", "builtin");
+    reading("I will `read` every day.", "read", "ɹˈɛd", "builtin");
+    reading("I read every day.", "read", "ɹˈɛd", "user", {{"read", {"ɹˈɛd", "user"}}});
+    reading("She will [lead](url) the team tomorrow.", "lead", "lˈid", "context");
+    reading("The lead singer.", "lead", "lˈid", "context");
+    reading("Exposure to lead paint.", "lead", "lˈɛd", "builtin");
+    reading("A cold wind swept across the harbor.", "wind", "wˈɪnd", "context");
+    reading("The w&#105;nd is strong.", "w&#105;nd", "wˈɪnd", "context");
+    reading("Please wind the clock.", "wind", "wˈInd", "builtin");
+    reading("I will\n\nread.", "read", "ɹˈɛd", "builtin");
+    reading("I will, read.", "read", "ɹˈɛd", "builtin");
+    reading("I will 3 read.", "read", "ɹˈɛd", "builtin");
+    reading("[read](url) every day", "read", "ɹˈid", "context");
+    reading("She will lead", "lead", "lˈid", "context");
+    reading("I read every page.", "read", "ɹˈɛd", "builtin");
+    reading("I have read every day.", "read", "ɹˈɛd", "builtin");
+    reading("I read a book and jog every day.", "read", "ɹˈɛd", "builtin");
+    reading("Every morning I read a chapter.", "read", "ɹˈid", "context");
+    reading("I read a short story every night before bed.", "read", "ɹˈid", "context");
+    reading("I read the first part of my book every day.", "read", "ɹˈɛd", "builtin");
+    reading("What did you read yesterday?", "read", "ɹˈid", "context");
+    reading("Read the notes.", "Read", "ɹˈid", "context");
+    reading("I read the notes yesterday.", "read", "ɹˈɛd", "builtin");
+    reading("We tested for exposure to lead.", "lead", "lˈɛd", "builtin");
+    reading("These pipes contain lead.", "lead", "lˈɛd", "builtin");
+    reading("Wind power is growing.", "Wind", "wˈɪnd", "context");
+    reading("The wind blew.", "wind", "wˈɪnd", "context", {{"the", {"ðə", "application"}}});
+    reading("The wind blew.", "wind", "wˈInd", "pack:1", {{"wind", {"wˈInd", "pack:1"}}});
+    // Slide the phrase through the planner, including a chunk boundary
+    // between the ambiguous word and its time cue.
+    bool split = false;
+    std::string prefix;
+    for (int i = 0; i < 40; ++i) {
+        const auto passage = prefix + "I read a chapter every morning while we wait for the children to wake up.";
+        size_t chunk_number = 0, target = 0;
+        kitten::encode(
+            passage, lexicon.get(), vocab.get(),
+            [&](const kitten::Tokens& chunk) {
+                ++chunk_number;
+                for (const auto& span : chunk.spans) {
+                    if (span.begin_byte == passage.find("read") && span.source == "context") target = chunk_number;
+                    if (span.begin_byte == passage.find("every") && target && target < chunk_number) split = true;
+                }
+            },
+            kitten::ReadingProfile::interactive);
+        if (!target) throw std::runtime_error("Lost context near chunk boundary");
+        prefix += "blue ";
+    }
+    if (!split) throw std::runtime_error("Expected a split before the time cue");
     // Avoid predicting skipped words on resume. Case and apostrophes must
     // survive formatting; preserve spelling when no prediction is available.
     std::vector<std::string> attempts, sources;

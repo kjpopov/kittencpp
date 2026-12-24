@@ -58,11 +58,11 @@ Add any of these options before the input. The first matching word wins in this 
 1. `--application-dictionary FILE` for readings required by an application.
 2. `--dictionary FILE` for your personal preferences.
 3. `--pack FILE` for domain vocabulary. Repeat this option to load more packs. Earlier packs take priority.
-4. The model's built-in English dictionary, then compound splitting, [neural pronunciation](#unfamiliar-words) when available, and spelling.
+4. The model's built-in English dictionary with [contextual pronunciation](#contextual-pronunciation), then compound splitting, [neural pronunciation](#unfamiliar-words) when available, and spelling.
 
 All files are local version 1 dictionaries. The engine checks every entry, even when another file takes priority. For example, to read SQL as “sequel”, add `SQL say sequel` to your personal dictionary. You can keep using the technology pack unchanged.
 
-`--sources` adds a `source` column to the timing rows: `application`, `user`, `pack:1` (first pack), `pack:2` (second pack), `builtin`, `compound`, `g2p`, `spelling` or `generated` (numbers, symbols and normalized phrases). The default output keeps its five columns.
+`--sources` adds a `source` column to the timing rows: `application`, `user`, `pack:1` (first pack), `pack:2` (second pack), `builtin`, `context`, `compound`, `g2p`, `spelling` or `generated` (numbers, symbols and normalized phrases). The default output keeps its five columns.
 
 ### Dictionary format, version 1
 
@@ -74,6 +74,19 @@ Save a UTF-8 file up to 1 MiB with `kitten-dictionary 1` on line 1. Use LF or CR
 Write dictionary words with 1–32 ASCII letters or internal straight apostrophes. Matching ignores case and follows the reader's accent and apostrophe normalization, so `cafe` matches “Café”. Overrides apply to source words, including inline code. They leave the words generated for numbers, symbols and normalized phrases unchanged.
 
 Each pronunciation must fit in 508 model tokens including spaces and stress marks. The first invalid entry stops loading with its line number, including duplicate words, unknown respellings and unsupported symbols. Use separate paths for the dictionary, WAV and timing output.
+
+## Contextual pronunciation
+
+The engine uses nearby words to choose between common readings of **read**, **lead** and **wind**. Try both tenses in the same recording:
+
+```sh
+./build-check/release/kittencpp build-check/model eleanor build-check/context.wav \
+  --sources 'I read every day. I read yesterday.'
+```
+
+The first “read” rhymes with “reed” (`context`); the second rhymes with “red” (`builtin`). Other examples include “lead the team” vs. “lead paint” and “a cold wind” vs. “wind the clock”.
+
+These rules look up to four words back and six ahead. They stop at pauses, inline code and generated phrases. They work across audio chunks and when resuming at a word. Ambiguous phrases can still sound wrong: “I read the book” defaults to the past tense. Application, user and pack entries always take priority. The rules work with or without neural pronunciation.
 
 ## Unfamiliar words
 
