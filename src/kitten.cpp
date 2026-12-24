@@ -76,12 +76,14 @@ struct Engine::Impl {
     Archive voices;
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "kitten"};
     Ort::Session session{nullptr};
+    G2p g2p;
 
     Impl(const std::filesystem::path& dir, const Dictionaries& dictionaries)
         : lexicon(dictionary(dir / "g2p/cmu_misaki_us.json")), vocab(dictionary(dir / "vocab.json")),
           overrides(load_overrides(dictionaries, lexicon.get(), vocab.get())),
           voices(zip_open((dir / "voices_en.npz").c_str(), ZIP_RDONLY, nullptr), zip_discard) {
         if (!voices) throw runtime_error("Cannot open voices_en.npz");
+        g2p = load_g2p(env, dir, dictionaries.g2p_model);
         Ort::SessionOptions options;
         options.SetIntraOpNumThreads(4);
         session = Ort::Session(env, (dir / "kitten_tts_2_mini.onnx").c_str(), options);
@@ -129,7 +131,7 @@ void Engine::stream(std::string_view text, std::string_view voice, float speed,
             check_stop(stop);
             first = false;
         },
-        profile, stop, resume, impl->overrides);
+        profile, stop, resume, impl->overrides, impl->g2p);
 }
 
 Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed,

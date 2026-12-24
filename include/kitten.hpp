@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -19,13 +20,15 @@ struct Dictionaries {
     std::filesystem::path application;
     std::filesystem::path user;
     std::vector<std::filesystem::path> packs;
+    // Empty path: use the bundled English fallback when present. nullopt: spell instead.
+    std::optional<std::filesystem::path> g2p_model = std::filesystem::path{};
 };
 
 struct Word {
     std::string text;
     std::size_t begin_byte, end_byte;     // Source text, half-open
     std::size_t begin_sample, end_sample; // Returned audio, half-open
-    // application, user, pack:N (one-based), builtin, compound, spelling or generated.
+    // application, user, pack:N (one-based), builtin, compound, g2p, spelling or generated.
     std::string source = "builtin";
 };
 

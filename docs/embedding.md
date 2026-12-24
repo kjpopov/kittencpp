@@ -60,6 +60,20 @@ auto result = reader.speak("The API returns JSON.");
 
 `Word::source` reports the pronunciation chosen for that word in both `stream` and `speak`. Pack numbers start at one and follow `files.packs`. The single-file constructor treats its dictionary as the user layer.
 
+### Configure neural pronunciation
+
+Both constructors look for `g2p/english.onnx` under the model directory by default. Pass `Dictionaries` to disable it or load a [replacement model](g2p.md):
+
+```cpp
+kitten::Dictionaries files;
+files.g2p_model = std::nullopt; // Disable. An empty path enables automatic discovery.
+auto spelling = kitten::Engine::with_dictionaries("build-check/model", files);
+files.g2p_model = "models/custom-english.onnx";
+auto custom = kitten::Engine::with_dictionaries("build-check/model", files);
+```
+
+A neural reading has `Word::source == "g2p"`. The engine caches up to 1,024 case-sensitive predictions. Construct a new engine when switching models.
+
 ## Stream long documents
 
 Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.

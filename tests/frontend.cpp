@@ -21,6 +21,23 @@ int main(int argc, char** argv) try {
                        [&](const kitten::Tokens& chunk) { ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end()); });
         return ids;
     };
+    // Avoid predicting skipped words on resume. Case and apostrophes must
+    // survive formatting; preserve spelling when no prediction is available.
+    std::vector<std::string> attempts, sources;
+    const std::string probe = "Django. Pri**yanka**' Jupyter CLI englishonly zxq.";
+    kitten::encode(
+        probe, lexicon.get(), vocab.get(),
+        [&](const kitten::Tokens& chunk) {
+            for (const auto& span : chunk.spans) sources.push_back(span.source);
+        },
+        kitten::ReadingProfile::interactive, {}, {probe.find("yanka"), kitten::ResumeBoundary::sentence}, {},
+        [&](std::string_view word, const std::stop_token&) {
+            attempts.emplace_back(word);
+            return word == "Priyanka" ? "pɹijˈæŋkə" : "";
+        });
+    if (attempts != std::vector<std::string>{"Priyanka", "Jupyter"} ||
+        sources != std::vector<std::string>{"g2p", "spelling", "spelling", "compound", "spelling"})
+        throw std::runtime_error("Unexpected neural fallback or resume behavior");
     // Resume within a formatted word. Every expansion must stay in one span,
     // including the last and first words on either side of each chunk join.
     const kitten::Overrides overrides{{"api", {"ˈA pˈi ˈI", "pack:2"}}, {"one", {"tˈu", "user"}}};

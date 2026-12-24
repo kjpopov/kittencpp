@@ -6,9 +6,15 @@
 #include <string_view>
 #include <vector>
 
+namespace Ort {
+struct Env;
+}
 struct json_object;
 namespace kitten {
 inline constexpr size_t max_word_size = 32;
+using G2p = std::function<std::string(std::string_view, const std::stop_token&)>;
+inline constexpr const char* default_g2p = "g2p/english.onnx";
+G2p load_g2p(Ort::Env& env, const std::filesystem::path& dir, const std::optional<std::filesystem::path>& model);
 struct Pronunciation {
     std::string phones;
     std::string source;
@@ -33,5 +39,5 @@ inline void check_stop(const std::stop_token& stop) {
 
 void encode(std::string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
             ReadingProfile profile = ReadingProfile::adaptive, const std::stop_token& stop = {}, ResumeFrom resume = {},
-            const Overrides& overrides = {});
+            const Overrides& overrides = {}, const G2p& g2p = {});
 } // namespace kitten

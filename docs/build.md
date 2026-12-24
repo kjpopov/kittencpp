@@ -19,6 +19,8 @@ cd kittencpp
 
 The first build needs network access. The script runs Conan 2 through `uvx` with a private build profile. `conan.lock` pins recipe revisions for MD4C, json-c, libzip, zlib and Kitten Text Processing. The script downloads the ONNX Runtime 1.32.0 CPU SDK and model files separately, checks their SHA-256 hashes and keeps them under `build-check/`.
 
+The script also converts Mini's English pronunciation checkpoint to `build-check/model/g2p/english.onnx` (about 3 MB). `uv` runs [the exporter](../tools/export_g2p.py) in an isolated Python 3.12 environment on first setup. The script verifies both the checkpoint and the exported model. Keep this file unchanged in `build-check/`; use [a separate path for replacements](g2p.md). Inference runs entirely in C++.
+
 Once the tests pass, [make your first recording](usage.md). To reset the build or change compilers, remove `build-check/` and repeat the online build.
 
 ## Offline rebuilds
@@ -47,6 +49,8 @@ model/voices_en.npz
 model/vocab.json
 model/g2p/cmu_misaki_us.json
 ```
+
+For [neural pronunciation](usage.md#unfamiliar-words), copy the verified `g2p/english.onnx` from the first build or [export it manually](g2p.md). This file is optional. Without it the engine spells unresolved words. Set `-DKITTEN_TEST_MINI_G2P=ON` to run the extra tests against the pinned model.
 
 Example on Apple Silicon, with the SDK extracted in the repository root:
 

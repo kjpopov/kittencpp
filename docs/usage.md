@@ -58,11 +58,11 @@ Add any of these options before the input. The first matching word wins in this 
 1. `--application-dictionary FILE` for readings required by an application.
 2. `--dictionary FILE` for your personal preferences.
 3. `--pack FILE` for domain vocabulary. Repeat this option to load more packs. Earlier packs take priority.
-4. The model's built-in English dictionary, then compound splitting and spelling.
+4. The model's built-in English dictionary, then compound splitting, [neural pronunciation](#unfamiliar-words) when available, and spelling.
 
 All files are local version 1 dictionaries. The engine checks every entry, even when another file takes priority. For example, to read SQL as “sequel”, add `SQL say sequel` to your personal dictionary. You can keep using the technology pack unchanged.
 
-`--sources` adds a `source` column to the timing rows: `application`, `user`, `pack:1` (first pack), `pack:2` (second pack), `builtin`, `compound`, `spelling` or `generated` (numbers, symbols and normalized phrases). The default output keeps its five columns.
+`--sources` adds a `source` column to the timing rows: `application`, `user`, `pack:1` (first pack), `pack:2` (second pack), `builtin`, `compound`, `g2p`, `spelling` or `generated` (numbers, symbols and normalized phrases). The default output keeps its five columns.
 
 ### Dictionary format, version 1
 
@@ -74,6 +74,19 @@ Save a UTF-8 file up to 1 MiB with `kitten-dictionary 1` on line 1. Use LF or CR
 Write dictionary words with 1–32 ASCII letters or internal straight apostrophes. Matching ignores case and follows the reader's accent and apostrophe normalization, so `cafe` matches “Café”. Overrides apply to source words, including inline code. They leave the words generated for numbers, symbols and normalized phrases unchanged.
 
 Each pronunciation must fit in 508 model tokens including spaces and stress marks. The first invalid entry stops loading with its line number, including duplicate words, unknown respellings and unsupported symbols. Use separate paths for the dictionary, WAV and timing output.
+
+## Unfamiliar words
+
+The standard build enables Mini's local English grapheme-to-phoneme (G2P) model. Try the same sentence with and without it:
+
+```sh
+./build-check/release/kittencpp build-check/model eleanor build-check/names.wav --sources 'Priyanka uses Jupyter and CLI.'
+./build-check/release/kittencpp build-check/model eleanor build-check/letters.wav --sources --no-g2p 'Priyanka uses Jupyter and CLI.'
+```
+
+`Priyanka` and `Jupyter` use `g2p` by default. `CLI` stays spelled out. After dictionary and compound lookup, the engine tries G2P on words of at least three characters with a lowercase letter and a vowel (including Y). This keeps unknown all-caps initialisms spelled out. The model sees one word at a time. Add a dictionary entry to correct a name or force a particular reading of a known word.
+
+Older model directories without `g2p/english.onnx` keep spelling. Use `--g2p-model FILE` to load a [compatible replacement](g2p.md) from a trusted local path. Choose either that option or `--no-g2p`. A missing explicit file or incompatible model stops loading before synthesis.
 
 ## Voices
 
@@ -106,7 +119,7 @@ The TSV columns are `word`, `begin_byte`, `end_byte`, `begin_sample` and `end_sa
 
 ## Limits and output files
 
-- English only. Common Latin accents and curly apostrophes are normalized. The dictionary gives one pronunciation per entry. Unfamiliar words are split into two known words where possible (`englishonly` → “English only”), otherwise spelled letter by letter. Names and technical terms may sound unusual.
+- English only. Common Latin accents and curly apostrophes are normalized. The dictionary gives one pronunciation per entry. Unfamiliar words are split into two known words where possible (`englishonly` → “English only”), then handled by the [unfamiliar word fallback](#unfamiliar-words). Names and technical terms may sound unusual.
 - Dates, versions and some units may need editing. Very long words and digit sequences can have multiple timing rows. The engine looks for sentence breaks and splits long passages at word boundaries to stay within 512 tokens per chunk. The rhythm can change at joins.
 - The CLI accepts up to 1 MiB of UTF-8 input and writes audio one chunk at a time. The WAV size limit is 4 GiB. The new WAV is owner-only, even when replacing a previously shared file.
 - Use separate paths for the document, WAV and TSV. The CLI replaces the WAV only after successful synthesis and timing output. If a timing write or flush fails, discard any partial TSV. The destination WAV remains unchanged.

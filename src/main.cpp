@@ -1,3 +1,4 @@
+#include "frontend.hpp"
 #include "kitten.hpp"
 #include <chrono>
 #include <cmath>
@@ -80,7 +81,8 @@ public:
 int main(int argc, char** argv) try {
     auto usage = [] {
         std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav [--profile adaptive|interactive|narration] "
-                     "[--application-dictionary FILE] [--dictionary FILE] [--pack FILE]... [--sources] "
+                     "[--no-g2p | --g2p-model FILE] [--application-dictionary FILE] [--dictionary FILE] [--pack "
+                     "FILE]... [--sources] "
                      "('Text to speak.' | --file INPUT.md | -)\n";
         return 2;
     };
@@ -91,6 +93,18 @@ int main(int argc, char** argv) try {
     bool sources = false;
     while (input < argc) {
         const std::string_view option(argv[input]);
+        if (option == "--no-g2p" || option == "--g2p-model") {
+            auto& model = dictionaries.g2p_model;
+            if (!model || !model->empty()) return usage();
+            if (option == "--no-g2p")
+                model.reset();
+            else {
+                if (argc < input + 3 || !*argv[input + 1]) return usage();
+                model = argv[++input];
+            }
+            ++input;
+            continue;
+        }
         if (option == "--sources") {
             if (sources) return usage();
             sources = true;
@@ -144,9 +158,11 @@ int main(int argc, char** argv) try {
         text = arg;
     if (std::filesystem::exists(argv[3])) {
         auto check_path = [&](const std::filesystem::path& path) {
-            if (!path.empty() && std::filesystem::equivalent(argv[3], path))
-                throw std::runtime_error("Choose a different WAV path from the pronunciation dictionary");
+            if (!path.empty() && std::filesystem::exists(path) && std::filesystem::equivalent(argv[3], path))
+                throw std::runtime_error("Choose a different WAV path from the pronunciation file");
         };
+        check_path(std::filesystem::path(argv[1]) / kitten::default_g2p);
+        if (dictionaries.g2p_model) check_path(*dictionaries.g2p_model);
         check_path(dictionaries.application);
         check_path(dictionaries.user);
         for (const auto& path : dictionaries.packs) check_path(path);

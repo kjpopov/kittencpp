@@ -43,6 +43,17 @@ assets() {
     fetch "$base/voices_en.npz" "$work/model/voices_en.npz" 5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4
     fetch "$base/vocab.json" "$work/model/vocab.json" b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851
     fetch "$base/g2p/cmu_misaki_us.json" "$work/model/g2p/cmu_misaki_us.json" ae564e1a76df3501058a5ec99d135d016759c9475042fb6c3811374daee1ef04
+    local checkpoint="$work/model/g2p/g2p_bart_en_us" model="$work/model/g2p/english.onnx"
+    local digest=9f5853fe778b7e13db8b5b2b06ac4378e052c0f82c75075430e782a2227c64d1
+    mkdir -p "$checkpoint"
+    fetch "$base/g2p/g2p_bart_en_us/config.json" "$checkpoint/config.json" 8deb3537fb29c63cd9f20d75515ae06e4c92f1b6db0703a2d45bca95b33a53a4
+    fetch "$base/g2p/g2p_bart_en_us/model.safetensors" "$checkpoint/model.safetensors" dc4a02e62d4fcb4bb4097ecf00db89b8e1a12a549a52ab6adfbba220b80a55c5
+    if [[ ! -f "$model" ]]; then
+        local flags=(--no-project --no-config)
+        if [[ $offline == 1 ]]; then flags+=(--offline); fi
+        uv run "${flags[@]}" tools/export_g2p.py "$checkpoint" "$model"
+    fi
+    printf '%s  %s\n' "$digest" "$model" | shasum -a 256 -c -
 }
 
 lint() {
@@ -71,7 +82,7 @@ test_build() {
     local dir="$work/$1" sanitize=$2 coverage=${3:-OFF}
     # Re-resolve the package after recipe changes, even if the old version is still cached.
     cmake -S . -B "$dir" -UKittenTextProcessing_DIR -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-        -DKITTEN_CONAN=ON -DCMAKE_TOOLCHAIN_FILE="$work/deps/conan_toolchain.cmake" \
+        -DKITTEN_CONAN=ON -DKITTEN_TEST_MINI_G2P=ON -DCMAKE_TOOLCHAIN_FILE="$work/deps/conan_toolchain.cmake" \
         -DORT_ROOT="$work/$sdk" -DKITTEN_MODEL_DIR="$work/model" \
         -DKITTEN_STRICT=ON -DKITTEN_SANITIZE="$sanitize" -DKITTEN_COVERAGE="$coverage"
     cmake --build "$dir" --parallel 4
