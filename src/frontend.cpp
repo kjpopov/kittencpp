@@ -62,9 +62,14 @@ struct Markdown {
             if (md.code || (type != MD_TEXT_NORMAL && type != MD_TEXT_CODE && type != MD_TEXT_ENTITY)) return 0;
             // Inline code can also generate synthetic whitespace outside the source.
             const auto offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(md.source.data());
-            if (offset > md.source.size() || len > md.source.size() - offset) return 0;
             try {
-                md.slices.push_back({offset, len, 0, type == MD_TEXT_ENTITY, type == MD_TEXT_CODE});
+                if (offset <= md.source.size() && len <= md.source.size() - offset) {
+                    md.slices.push_back({offset, len, 0, type == MD_TEXT_ENTITY, type == MD_TEXT_CODE});
+                } else if (type == MD_TEXT_CODE && !md.slices.empty()) {
+                    // Keep a boundary for a newline-only span without inventing a source range.
+                    const auto& last = md.slices.back();
+                    md.slices.push_back({last.begin + last.size, 0, 0, false, true});
+                }
             } catch (...) {
                 md.error = std::current_exception();
                 return 1;
@@ -331,7 +336,7 @@ std::string expand(json_object* lexicon, string_view phrase) {
 
 template <class Emit>
 void scan(string_view text, std::span<const Slice> remaining, json_object* lexicon, const std::stop_token& stop,
-          Emit emit, const Overrides& overrides = {}) {
+          Emit emit, const Overrides& overrides = {}, const std::function<void()>& code_boundary = {}) {
     std::string word, spelling;
     size_t begin = 0, end = 0;
     bool literal = false;
@@ -355,6 +360,8 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining, stop);
         literal = run.literal;
+        // Inline code can consist entirely of unspoken symbols or whitespace.
+        if (literal && code_boundary) code_boundary();
         const auto s = run.text();
         const auto size = s.size();
         for (size_t i = 0; i < size;) {
@@ -539,6 +546,10 @@ struct Context {
         if (before != left.end()) {
             if (auxiliary(*before)) return "ɹˈid";
             if (one_of(*before, {"he", "she", "it"})) return {};
+            // A passive participle stays past even in “will be read every day”.
+            if (one_of(*before, {"be", "am", "is", "are", "being", "i'm", "you're", "we're", "they're", "isn't",
+                                 "aren't", "wasn't", "weren't"}))
+                return {};
         }
         bool habit = false;
         const auto time = [&](string_view a, string_view b) {
@@ -582,10 +593,14 @@ struct Context {
         }
     }
 
+    template <class Emit> void reset(const Emit& emit) {
+        drain(true, emit);
+        left = {};
+    }
+
     template <class Emit> void push(Unit unit, const Emit& emit) {
         if (unit.key.empty()) {
-            drain(true, emit);
-            left = {};
+            reset(emit);
             emit(std::move(unit));
         } else {
             words.push_back(std::move(unit));
@@ -695,7 +710,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
             context.push(std::move(unit), append);
             return true;
         },
-        overrides);
+        overrides, [&] { context.reset(append); });
     context.drain(true, append);
     check_stop(stop);
     if (pending.empty() && resume.byte == 0) throw std::runtime_error("No speakable English text in input");

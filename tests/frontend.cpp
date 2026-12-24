@@ -55,6 +55,10 @@ int main(int argc, char** argv) try {
     reading("She's read every day.", "read", "ɹˈɛd", "builtin");
     reading("He's read every morning.", "read", "ɹˈɛd", "builtin");
     reading("It's read regularly.", "read", "ɹˈɛd", "builtin");
+    reading("It is read regularly.", "read", "ɹˈɛd", "builtin");
+    reading("It will be read every day.", "read", "ɹˈɛd", "builtin");
+    reading("The papers are often read at night.", "read", "ɹˈɛd", "builtin");
+    reading("The book isn’t read every week.", "read", "ɹˈɛd", "builtin");
     reading("We haven't read every day.", "read", "ɹˈɛd", "builtin");
     reading("She can read every day.", "read", "ɹˈid", "context");
     reading("She knows I read every day.", "read", "ɹˈid", "context");
@@ -67,6 +71,9 @@ int main(int argc, char** argv) try {
     reading("I read. Every day is different.", "read", "ɹˈɛd", "builtin");
     reading("I read [here](every-day).", "read", "ɹˈɛd", "builtin");
     reading("I will `read` every day.", "read", "ɹˈɛd", "builtin");
+    reading("I will `---` read.", "read", "ɹˈɛd", "builtin");
+    reading("I read `   ` every day.", "read", "ɹˈɛd", "builtin");
+    reading("I read `\n` every day.", "read", "ɹˈɛd", "builtin");
     reading("I read every day.", "read", "ɹˈɛd", "user", {{"read", {"ɹˈɛd", "user"}}});
     reading("She will [lead](url) the team tomorrow.", "lead", "lˈid", "context");
     reading("Can lead be recycled?", "lead", "lˈɛd", "builtin");
