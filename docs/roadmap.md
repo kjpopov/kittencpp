@@ -35,7 +35,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [ ] Compare long sentences and short endings in a blind listening test against the previous planner.
 - [x] Support [cooperative cancellation](embedding.md#stop-a-reading). Measure stop latency, prevent further callbacks after cancellation completes and verify that the loaded engine can be reused.
 - [x] [Resume from a UTF-8 byte offset](embedding.md#resume-at-a-selection) with configurable word, sentence or paragraph boundaries. Preserve Markdown context and treat a click inside `$12.50` as a selection of the whole amount.
-- [ ] Test click-to-seek and synchronized highlighting in a screen reader using the engine's source ranges. Let the application buffer playback, replay cached audio and prioritize synthesis at the new position.
+- [x] Test click-to-seek and synchronized highlighting in a [reader example](embedding.md#try-the-interactive-reader) using the engine's source ranges. Let the application buffer playback, replay cached audio and prioritize synthesis at the new position.
 
 ## P1 · English pronunciation
 
