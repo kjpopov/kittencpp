@@ -90,7 +90,7 @@ Engine::Engine(const std::filesystem::path& dir) : impl(std::make_unique<Impl>(d
 Engine::~Engine() = default;
 
 Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile,
-                     std::stop_token stop) {
+                     std::stop_token stop, ResumeFrom resume) {
     Speech all;
     stream(
         text, voice, speed,
@@ -102,12 +102,13 @@ Speech Engine::speak(std::string_view text, std::string_view voice, float speed,
             }
             all.samples.insert(all.samples.end(), chunk.samples.begin(), chunk.samples.end());
         },
-        profile, std::move(stop));
+        profile, std::move(stop), resume);
     return all;
 }
 
 void Engine::stream(std::string_view text, std::string_view voice, float speed,
-                    const std::function<void(Speech&&)>& emit, ReadingProfile profile, std::stop_token stop) {
+                    const std::function<void(Speech&&)>& emit, ReadingProfile profile, std::stop_token stop,
+                    ResumeFrom resume) {
     check_stop(stop);
     if (!(speed >= 0.5f && speed <= 2.f)) throw runtime_error("Speed must be between 0.5 and 2");
     bool first = true;
@@ -121,7 +122,7 @@ void Engine::stream(std::string_view text, std::string_view voice, float speed,
             check_stop(stop);
             first = false;
         },
-        profile, stop);
+        profile, stop, resume);
 }
 
 Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed,

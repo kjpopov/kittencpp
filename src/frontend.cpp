@@ -23,6 +23,7 @@ struct Slice {
     size_t begin, size;
     char pause;
     bool entity, literal;
+    bool paragraph_end = false;
 };
 struct Markdown {
     string_view source;
@@ -45,7 +46,9 @@ struct Markdown {
         parser.leave_block = [](MD_BLOCKTYPE type, void*, void* ctx) {
             auto& md = *static_cast<Markdown*>(ctx);
             if (type == MD_BLOCK_CODE) md.code = false;
-            md.pause(type == MD_BLOCK_TD || type == MD_BLOCK_TH ? ',' : '.');
+            const bool cell = type == MD_BLOCK_TD || type == MD_BLOCK_TH;
+            md.pause(cell ? ',' : '.');
+            if (!cell && !md.slices.empty()) md.slices.back().paragraph_end = true;
             return 0;
         };
         parser.enter_span = parser.leave_span = [](MD_SPANTYPE, void*, void*) { return 0; };
@@ -113,7 +116,7 @@ struct DecodedRun {
     size_t base;
     string_view original;
     char pause;
-    bool literal;
+    bool literal, paragraph_end;
 
     DecodedRun(string_view source, std::span<const Slice>& remaining, const std::stop_token& stop)
         : base(remaining.front().begin) {
@@ -129,6 +132,7 @@ struct DecodedRun {
         auto run = remaining.first(count);
         remaining = remaining.subspan(count);
         pause = run.back().pause;
+        paragraph_end = run.back().paragraph_end;
         literal = run.front().literal;
         if (count == 1 && !run.front().entity) {
             original = source.substr(base, run.front().size);
@@ -245,6 +249,7 @@ struct Unit {
     std::string phones;
     char punctuation = 0;
     bool block_end = false;
+    bool paragraph_end = false;
 };
 
 #ifdef KITTEN_GRAMMAR_DIR
@@ -316,19 +321,20 @@ std::string expand(json_object* lexicon, string_view phrase) {
 }
 #endif
 
-template <class Emit> void scan(string_view text, json_object* lexicon, const std::stop_token& stop, Emit emit) {
+template <class Emit>
+void scan(string_view text, std::span<const Slice> remaining, json_object* lexicon, const std::stop_token& stop,
+          Emit emit) {
     constexpr size_t max_word_size = 32;
     std::string word;
     size_t begin = 0, end = 0;
     auto finish_word = [&] {
-        if (word.empty()) return;
+        if (word.empty()) return true;
         // An apostrophe belongs to the word only if another letter followed it.
         if (word.back() == '\'') word.pop_back();
-        emit(Unit{begin, end, pronounce(lexicon, word)});
+        const bool more = emit(Unit{begin, end, pronounce(lexicon, word)});
         word.clear();
+        return more;
     };
-    const Markdown md(text, stop);
-    std::span<const Slice> remaining(md.slices);
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining, stop);
         const auto s = run.text();
@@ -340,7 +346,7 @@ template <class Emit> void scan(string_view text, json_object* lexicon, const st
             const bool boundary = i == 0 || run.start(i) != run.end(i);
             if ((boundary || word.empty()) &&
                 (rest.starts_with("https://") || rest.starts_with("http://") || rest.starts_with("www."))) {
-                finish_word();
+                if (!finish_word()) return;
                 i = s.find_first_of(" \t\n<>\"", i);
                 continue;
             }
@@ -348,9 +354,9 @@ template <class Emit> void scan(string_view text, json_object* lexicon, const st
             if (!run.literal) {
                 if (auto phrase = expression(s, i); !phrase.empty()) {
                     if (auto phones = expand(lexicon, phrase); !phones.empty()) {
-                        finish_word();
+                        if (!finish_word()) return;
                         i += phrase.size();
-                        emit(Unit{run.start(start), run.end(i), std::move(phones)});
+                        if (!emit(Unit{run.start(start), run.end(i), std::move(phones)})) return;
                         continue;
                     }
                 }
@@ -362,13 +368,13 @@ template <class Emit> void scan(string_view text, json_object* lexicon, const st
                 // A single &fjlig; expands to two letters. Never split it
                 // between rows, which would leave the second range empty.
                 if (word.size() + 1 == max_word_size && i + width < size &&
-                    run.end(i + width) == run.end(i + width + 1))
-                    finish_word();
+                    run.end(i + width) == run.end(i + width + 1) && !finish_word())
+                    return;
                 if (word.empty()) begin = run.start(i);
                 word += ch;
                 i += width;
                 end = run.end(i);
-                if (word.size() == max_word_size) finish_word();
+                if (word.size() == max_word_size && !finish_word()) return;
                 continue;
             }
             if (ch == '\'' && !word.empty() && word.back() != '\'' && word.size() + 1 < max_word_size) {
@@ -376,7 +382,7 @@ template <class Emit> void scan(string_view text, json_object* lexicon, const st
                 i += width;
                 continue;
             }
-            finish_word();
+            if (!finish_word()) return;
             if (digit(s[i])) {
                 while (i < size && digit(s[i]) && i - start < 24) ++i;
                 auto phones = number(lexicon, s.substr(start, i - start));
@@ -389,7 +395,7 @@ template <class Emit> void scan(string_view text, json_object* lexicon, const st
                     phones += " " + pronounce(lexicon, "percent");
                     ++i;
                 }
-                emit(Unit{run.start(start), run.end(i), std::move(phones)});
+                if (!emit(Unit{run.start(start), run.end(i), std::move(phones)})) return;
                 continue;
             }
             string_view symbol;
@@ -410,12 +416,48 @@ template <class Emit> void scan(string_view text, json_object* lexicon, const st
             } else if (".,!?:;"sv.find(s[i]) != s.npos)
                 mark = s[i];
             i += width;
-            if (!symbol.empty()) emit(Unit{run.start(start), run.end(i), pronounce(lexicon, symbol)});
-            if (mark) emit(Unit{0, 0, {}, mark});
+            if (!symbol.empty() && !emit(Unit{run.start(start), run.end(i), pronounce(lexicon, symbol)})) return;
+            if (mark && !emit(Unit{0, 0, {}, mark})) return;
         }
-        finish_word();
-        if (run.pause) emit(Unit{0, 0, {}, run.pause, run.pause == '.'});
+        if (!finish_word()) return;
+        if (run.pause && !emit(Unit{0, 0, {}, run.pause, run.pause == '.', run.paragraph_end})) return;
     }
+}
+
+// Skip complete blocks without pronouncing them. A hard line break pauses
+// like a period but still belongs to the same Markdown paragraph.
+std::span<const Slice> skip_blocks(std::span<const Slice> slices, size_t byte) {
+    size_t skip = 0;
+    for (size_t i = 0; i < slices.size(); ++i) {
+        const auto& slice = slices[i];
+        if (slice.begin + slice.size > byte) break;
+        if (slice.paragraph_end) skip = i + 1;
+    }
+    return slices.subspan(skip);
+}
+
+// Search with the same scanner that emits highlights. Remember only offsets,
+// even when a single sentence spans the entire document.
+size_t resume_offset(string_view text, std::span<const Slice> slices, json_object* lexicon, const std::stop_token& stop,
+                     ResumeFrom resume) {
+    if (resume.boundary == ResumeBoundary::word || slices.empty() || slices.front().begin >= resume.byte)
+        return resume.byte;
+    size_t start = 0, previous = 0;
+    size_t result = text.size();
+    scan(text, slices, lexicon, stop, [&](const Unit& unit) {
+        if (unit.punctuation) {
+            if (unit.paragraph_end ||
+                (resume.boundary == ResumeBoundary::sentence && ".!?"sv.find(unit.punctuation) != string_view::npos))
+                start = previous;
+        } else if (unit.end > resume.byte) {
+            result = start;
+            return false;
+        } else {
+            previous = unit.end;
+        }
+        return true;
+    });
+    return result;
 }
 
 struct WordTokens {
@@ -455,10 +497,18 @@ size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budg
 } // namespace
 
 void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
-            ReadingProfile profile, const std::stop_token& stop) {
+            ReadingProfile profile, const std::stop_token& stop, ResumeFrom resume) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
+    if (resume.byte > text.size()) throw std::out_of_range("Resume byte exceeds document length");
+    const Markdown md(text, stop);
+    const auto slices = skip_blocks(md.slices, resume.byte);
+    const auto offset = resume_offset(text, slices, lexicon, stop, resume);
+    if (offset == text.size()) {
+        check_stop(stop);
+        return;
+    }
     auto budget = profile == ReadingProfile::narration ? narration : interactive;
     std::vector<WordTokens> pending;
     size_t total = 0;
@@ -485,15 +535,16 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         emit(chunk);
         if (profile == ReadingProfile::adaptive) budget = narration;
     };
-    scan(text, lexicon, stop, [&](const Unit& unit) {
+    scan(text, slices, lexicon, stop, [&](const Unit& unit) {
         if (unit.punctuation) {
-            if (pending.empty()) return;
+            if (pending.empty()) return true;
             auto& word = pending.back();
             if (!word.mark) ++total;
             if (!word.mark || ",;:"sv.find(word.mark) != string_view::npos) word.mark = unit.punctuation;
             word.block_end |= unit.block_end;
-            return;
+            return true;
         }
+        if (unit.end <= offset) return true;
         // Wait for all punctuation on the preceding word before choosing a break.
         while (total >= budget.target + budget.min_tail) flush();
         std::vector<int64_t> ids;
@@ -505,9 +556,10 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         if (ids.empty() || ids.size() > 508) throw std::runtime_error("Invalid pronunciation length");
         pending.push_back({unit.begin, unit.end, std::move(ids)});
         total += pending.back().cost();
+        return true;
     });
     check_stop(stop);
-    if (pending.empty()) throw std::runtime_error("No speakable English text in input");
+    if (pending.empty() && resume.byte == 0) throw std::runtime_error("No speakable English text in input");
     while (!pending.empty()) flush();
 }
 } // namespace kitten

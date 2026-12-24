@@ -93,6 +93,47 @@ int main(int argc, char** argv) try {
     text += "| Test | Results |\n|---|---|\n| `foo` | 3.10 |\n\n";
     for (int i = 0; i < 400; ++i) text += "word ";
     text += std::string(128, 'w');
+    using kitten::ResumeBoundary;
+    constexpr std::string_view doc = "# Header\n\nOld news! See [ca**fé**](https://example.org) and caf&eacute;.\n\n"
+                                     "```\nignore me\n```\n\nLast line.";
+    auto start_at = [&](std::string_view input, kitten::ResumeFrom resume, std::string_view first,
+                        std::string_view spoken) {
+        std::vector<int64_t> ids;
+        size_t begin = input.size();
+        kitten::encode(
+            input, lexicon.get(), vocab.get(),
+            [&](const kitten::Tokens& chunk) {
+                if (ids.empty()) begin = chunk.spans.front().begin_byte;
+                ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end());
+            },
+            kitten::ReadingProfile::adaptive, {}, resume);
+        if (begin != input.find(first) || ids != tokens(spoken))
+            throw std::runtime_error("Unexpected reading at byte " + std::to_string(resume.byte));
+    };
+    const auto accent = doc.find("é") + 1;
+    start_at(doc, {accent}, "ca**fé", "cafe and cafe. Last line.");
+    start_at(doc, {doc.find("**")}, "ca**fé", "cafe and cafe. Last line.");
+    start_at(doc, {doc.find("acute")}, "caf&", "cafe. Last line.");
+    start_at(doc, {doc.find("example")}, "and", "and cafe. Last line.");
+    start_at(doc, {doc.find("ignore"), ResumeBoundary::paragraph}, "Last", "Last line.");
+    start_at(doc, {accent, ResumeBoundary::sentence}, "See", "See cafe and cafe. Last line.");
+    start_at(doc, {accent, ResumeBoundary::paragraph}, "Old", "Old news! See cafe and cafe. Last line.");
+    start_at("One\nsoft break.", {6, ResumeBoundary::paragraph}, "One", "One soft break.");
+    start_at("One  \nhard break.", {7, ResumeBoundary::paragraph}, "One", "One. Hard break.");
+    start_at("One  \nhard break.", {7, ResumeBoundary::sentence}, "hard", "Hard break.");
+    start_at("- Old item\n- New item", {16, ResumeBoundary::paragraph}, "New", "New item");
+    start_at("One. Two, three? Four!", {4, ResumeBoundary::sentence}, "Two", "Two, three? Four!");
+    start_at("One. Two, three? Four!", {10, ResumeBoundary::sentence}, "Two", "Two, three? Four!");
+#ifdef KITTEN_TEST_GRAMMAR
+    constexpr std::string_view price = "Earlier. Pay [**$12.50**](url) now.";
+    for (size_t i = price.find('$'); i < price.find("**]"); ++i)
+        start_at(price, {i}, "$12.50", "twelve dollars fifty cents now.");
+    start_at(price, {price.find("50"), ResumeBoundary::sentence}, "Pay", "Pay twelve dollars fifty cents now.");
+#endif
+    // A selected sentence can begin many chunks before the requested byte.
+    const auto long_doc = "Earlier. " + text.substr(text.find("word ")) + " Next. Last.";
+    start_at(long_doc, {long_doc.find("Next"), ResumeBoundary::sentence}, "word", long_doc.substr(9));
+    start_at(long_doc, {long_doc.find("Next")}, "Next", "Next. Last.");
     using kitten::ReadingProfile;
     auto plan = [&](std::string_view input, ReadingProfile profile = ReadingProfile::adaptive) {
         std::vector<size_t> sizes;

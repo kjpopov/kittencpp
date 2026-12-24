@@ -84,6 +84,47 @@ int main(int argc, char** argv) try {
     });
     require(chunks >= 2, "Expected multiple stream chunks");
     require(words == spoken.words.size() && samples == spoken.samples.size(), "Stream length differs from speak");
+    // A resumed recording uses original byte ranges and a fresh sample clock.
+    const std::string prefix = "Old text.\n\n```\nskip me\n```\n\n";
+    const auto resumed = prefix + article + article;
+    const kitten::ResumeFrom resume{resumed.find("skip"), kitten::ResumeBoundary::paragraph};
+    auto tail = engine.speak(resumed, "eleanor", 1.f, kitten::ReadingProfile::adaptive, {}, resume);
+    require(tail.words.size() == 2 * expected.size(), "Unexpected resumed length");
+    size_t previous_end = 0;
+    for (size_t i = 0; i < tail.words.size(); ++i) {
+        const auto& w = tail.words[i];
+        require(w.begin_byte == prefix.size() + spoken.words[i].begin_byte &&
+                    w.end_byte == prefix.size() + spoken.words[i].end_byte && w.text == spoken.words[i].text,
+                "Resumed highlight moved");
+        require(previous_end <= w.begin_sample && w.begin_sample < w.end_sample && w.end_sample <= tail.samples.size(),
+                "Invalid resumed timing");
+        previous_end = w.end_sample;
+    }
+    size_t resumed_words = 0, resumed_chunks = 0;
+    engine.stream(
+        resumed, "eleanor", 1.f,
+        [&](kitten::Speech&& chunk) {
+            ++resumed_chunks;
+            for (const auto& w : chunk.words) {
+                const auto& full = tail.words.at(resumed_words++);
+                require(w.begin_byte == full.begin_byte && w.end_byte == full.end_byte && w.text == full.text &&
+                            w.begin_sample < w.end_sample && w.end_sample <= chunk.samples.size(),
+                        "Invalid resumed stream");
+            }
+        },
+        kitten::ReadingProfile::adaptive, {}, resume);
+    require(resumed_chunks >= 2 && resumed_words == tail.words.size(), "Missing resumed chunks");
+    for (const auto offset : {document.size() - 1, document.size()}) {
+        auto done = engine.speak(document, "eleanor", 1.f, kitten::ReadingProfile::interactive, {}, {offset});
+        require(done.words.empty() && done.samples.empty(), "Unexpected speech after final word");
+    }
+    bool rejected = false;
+    try {
+        engine.speak(text, "eleanor", 1.f, kitten::ReadingProfile::adaptive, {}, {text.size() + 1});
+    } catch (const std::out_of_range&) {
+        rejected = true;
+    }
+    require(rejected, "Accepted offset past end of document");
     // Otis starts the vowel in "Every" well inside the model's padding token.
     const std::string joined =
         "The committee reviewed the annual budget and decided that several important projects would continue "

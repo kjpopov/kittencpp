@@ -61,6 +61,28 @@ The engine checks for cancellation while preparing text and asks ONNX Runtime to
 
 When either method observes a stop request, it throws `kitten::Cancelled`. `speak` discards the partial recording. For streaming playback, the application owns previously delivered audio and should clear its playback queue when stopping. To measure synthesis stop latency locally, run `ctest --test-dir build-check/release -V -R '^cancellation$'` after a release build.
 
+## Resume at a selection
+
+Pass the **entire original Markdown** and a zero-based UTF-8 byte offset. For example, a click on the cents in this link selects the whole price in the default Conan build:
+
+```cpp
+std::string_view document = "# Cart\n\nReady? Pay [**$12.50**](url) now.";
+kitten::ResumeFrom selection{document.find("50"), kitten::ResumeBoundary::word};
+auto audio = engine.speak(document, "eleanor", 1.f,
+                          kitten::ReadingProfile::interactive, {}, selection);
+// audio.words.front().text == "$12.50"
+```
+
+For streaming, use `engine.stream(document, voice, speed, callback, profile, stop, selection)`. Wait for the previous call to finish, clear queued playback and use a fresh stop token. The engine parses the full document to preserve Markdown context and synthesizes only the resumed passage. The returned words keep their original byte ranges. A new audio timeline starts with this call; each streamed chunk still has its own sample positions.
+
+A byte inside a word selects its whole timing range, even inside a multibyte character. In whitespace or hidden Markdown, the next spoken word is selected. Choose where to start relative to that word:
+
+- `word` (default): the selected word or normalized expression.
+- `sentence`: rewind to the previous sentence break. The engine uses `.`, `!`, `?`, ellipses, hard line breaks and Markdown block boundaries. Abbreviations can introduce extra breaks.
+- `paragraph`: rewind to the start of the Markdown block, such as a heading, paragraph, list item or table row. Soft and hard line breaks stay within the paragraph.
+
+If there is no next word after a nonzero offset, including at `document.size()`, `speak` returns empty audio and `stream` makes no callbacks. A larger offset throws `std::out_of_range`. Byte zero keeps the usual full-document behavior, including the error for input with no speakable words.
+
 ## Model details
 
 The model receives phoneme IDs, a 256-float voice vector selected by token count and a speed value (0.5–2). Each duration frame represents 600 samples at 24 kHz. The engine checks that the durations cover the raw waveform before trimming padding. Word ranges describe predicted timing; actual speech boundaries can differ.
