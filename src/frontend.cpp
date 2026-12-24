@@ -500,8 +500,12 @@ struct Context {
                               "i'll",   "you'll",   "he'll",     "she'll",   "it'll",  "we'll", "they'll", "won't",
                               "can't",  "couldn't", "shouldn't", "wouldn't", "mustn't"});
         };
+        // “Due to wind” and “exposure to lead” use a preposition.
+        const bool noun =
+            prev == "to" && one_of(left[1], {"due", "owing", "thanks", "exposed", "exposure", "allergic"});
         const bool verb = auxiliary(prev);
         if (word == "wind") {
+            if (noun) return "wˈɪnd";
             if (verb || one_of(next, {"up", "down", "the", "a", "your", "my", "it"})) return {};
             if (one_of(prev, {"the", "a", "in", "cold", "strong", "warm", "light", "gentle", "high", "cool", "north",
                               "south", "east", "west"}) ||
@@ -512,7 +516,7 @@ struct Context {
         if (word == "lead") {
             // In “Can lead be recycled?” the metal is the subject.
             if (verb && one_of(next, {"be", "cause", "harm", "affect", "melt", "damage"})) return {};
-            if (prev == "to" && one_of(left[1], {"exposure", "exposed", "allergic"})) return {};
+            if (noun) return {};
             if (one_of(next,
                        {"paint", "pipes", "pipe", "poisoning", "exposure", "dust", "levels", "metal", "ore", "acid"}))
                 return {};

@@ -93,6 +93,11 @@ int main(int argc, char** argv) try {
     reading("I read the notes yesterday.", "read", "ɹˈɛd", "builtin");
     reading("We tested for exposure to lead.", "lead", "lˈɛd", "builtin");
     reading("These pipes contain lead.", "lead", "lˈɛd", "builtin");
+    reading("Flights were cancelled due to wind.", "wind", "wˈɪnd", "context");
+    reading("Roofs exposed to wind and rain.", "wind", "wˈɪnd", "context");
+    reading("Illness due to lead contamination.", "lead", "lˈɛd", "builtin");
+    reading("Time to wind the clock.", "wind", "wˈInd", "builtin");
+    reading("Ready to lead the team.", "lead", "lˈid", "context");
     reading("Wind power is growing.", "Wind", "wˈɪnd", "context");
     reading("The wind blew.", "wind", "wˈɪnd", "context", {{"the", {"ðə", "application"}}});
     reading("The wind blew.", "wind", "wˈInd", "pack:1", {{"wind", {"wˈInd", "pack:1"}}});
