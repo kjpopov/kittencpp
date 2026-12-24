@@ -26,6 +26,33 @@ The engine looks for paragraph and sentence breaks, then clause punctuation such
 
 The CLI publishes the WAV when synthesis finishes. For playback as chunks arrive, use the [streaming API](embedding.md#stream-long-documents).
 
+## Pronunciation dictionaries
+
+Use a local dictionary to change how a word sounds while keeping one highlight for the original spelling. For example, make “read” rhyme with “reed” and spell out “API”:
+
+```sh
+cat > build-check/words.dict <<'EOF'
+kitten-dictionary 1
+API say ay pee eye
+read phones ɹˈid
+EOF
+./build-check/release/kittencpp build-check/model eleanor build-check/example.wav \
+  --dictionary build-check/words.dict 'I read the A**PI**.'
+```
+
+The last timing row covers `A**PI` in the source and all three spoken letters in the recording. You can combine `--dictionary` and `--profile` in either order before the text, `--file` or `-`.
+
+### Dictionary format, version 1
+
+Save a UTF-8 file up to 1 MiB with `kitten-dictionary 1` on line 1. Use LF or CRLF and single spaces between fields. Empty lines after the header are fine. Each entry has one of two forms:
+
+- `WORD say WORDS` reads one or more words directly from the built-in English dictionary. These lookups ignore overrides, so entries cannot refer to each other.
+- `WORD phones PHONEMES` supplies Mini's case-sensitive English symbols. Use a single space between spoken words. Place stress marks (`ˈ`, `ˌ`) before a sound. The accepted symbols come from the model's English lexicon: `AIOTWYbdfhijklmnpstuvwzæðŋɑɔəɛɜɡɪɹʃʊʌʒʤʧˈˌθᵊᵻ`.
+
+Write dictionary words with 1–32 ASCII letters or internal straight apostrophes. Matching ignores case and follows the reader's accent and apostrophe normalization, so `cafe` matches “Café”. Overrides apply to source words, including inline code. They leave the words generated for numbers, symbols and normalized phrases unchanged.
+
+Each pronunciation must fit in 508 model tokens including spaces and stress marks. The first invalid entry stops loading with its line number, including duplicate words, unknown respellings and unsupported symbols. Use separate paths for the dictionary, WAV and timing output.
+
 ## Voices
 
 Replace `eleanor` with any of the 11 English voices: `eleanor`, `martha`, `serena`, `iris`, `grace`, `edith`, `diana`, `otis`, `vincent`, `max`, `danny`.

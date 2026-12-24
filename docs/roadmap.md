@@ -39,7 +39,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 ## P1 · English pronunciation
 
-- [ ] Document a versioned dictionary format for respellings and validated phonemes. Report invalid entries with line numbers and preserve one source range per override.
+- [x] Document a [versioned dictionary format](usage.md#pronunciation-dictionaries) for respellings and validated phonemes. Report invalid entries with line numbers and preserve one source range per override.
 - [ ] Resolve application overrides, user dictionaries, optional domain packs and the built-in dictionary in that order. Start with a community technology pack. Keep synthesis offline and expose which source supplied a pronunciation.
 - [ ] Evaluate Mini's English grapheme-to-phoneme model after dictionary lookup and compound splitting. Compare unfamiliar names and technical terms with spelling in a blind listening test before enabling it by default. Keep spelling for initialisms.
 - [ ] Choose readings from context, e.g. “I read yesterday” vs. “I read every day.”
@@ -84,6 +84,10 @@ Keep WAV and TSV. Derive every export from half-open UTF-8 byte ranges in the or
 - [ ] Verify Linux, Windows and macOS packages. Publish installation instructions and release binaries.
 - [x] Choose a project license: MIT or Apache-2.0, at your option.
 - [ ] Include both license texts and document third-party notices before the first release.
+
+## P3 · Desktop reader
+
+- [ ] Improve the look and usability of the [Qt reader](embedding.md#try-the-interactive-reader). Let readers paste text directly, choose a comfortable font and adjust its size. Start with large, legible text and keep click-to-seek and highlighting accurate as text reflows.
 
 ## Research · Model-dependent features
 

@@ -80,26 +80,37 @@ public:
 int main(int argc, char** argv) try {
     auto usage = [] {
         std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav [--profile adaptive|interactive|narration] "
-                     "('Text to speak.' | --file INPUT.md | -)\n";
+                     "[--dictionary FILE] ('Text to speak.' | --file INPUT.md | -)\n";
         return 2;
     };
     int input = 4;
     auto profile = kitten::ReadingProfile::adaptive;
-    if (argc > input && std::string_view(argv[input]) == "--profile") {
+    bool profile_selected = false;
+    std::filesystem::path dictionary;
+    while (input < argc) {
+        const std::string_view option(argv[input]);
+        if (option != "--profile" && option != "--dictionary") break;
         if (argc < input + 3) return usage();
-        const std::string_view name(argv[input + 1]);
-        if (name == "interactive")
-            profile = kitten::ReadingProfile::interactive;
-        else if (name == "narration")
-            profile = kitten::ReadingProfile::narration;
-        else if (name != "adaptive")
-            return usage();
+        const std::string_view value(argv[input + 1]);
+        if (option == "--dictionary") {
+            if (!dictionary.empty() || value.empty()) return usage();
+            dictionary = value;
+        } else {
+            if (profile_selected) return usage();
+            profile_selected = true;
+            if (value == "interactive")
+                profile = kitten::ReadingProfile::interactive;
+            else if (value == "narration")
+                profile = kitten::ReadingProfile::narration;
+            else if (value != "adaptive")
+                return usage();
+        }
         input += 2;
     }
     if (argc <= input) return usage();
     const std::string_view arg(argv[input]);
     const bool file = arg == "--file";
-    if (arg == "--profile" || argc != input + (file ? 2 : 1)) return usage();
+    if (argc != input + (file ? 2 : 1)) return usage();
     // A closed pipe must unwind Wave normally, so its temporary file is removed.
     if (std::signal(SIGPIPE, SIG_IGN) == SIG_ERR) throw std::runtime_error("Cannot configure output streams");
     // mkstemp can otherwise reuse a closed standard descriptor for the WAV.
@@ -117,10 +128,12 @@ int main(int argc, char** argv) try {
         text = read_text(std::cin);
     else
         text = arg;
+    if (!dictionary.empty() && std::filesystem::exists(argv[3]) && std::filesystem::equivalent(argv[3], dictionary))
+        throw std::runtime_error("Choose a different WAV path from the pronunciation dictionary");
     Wave wav(argv[3]);
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
-    kitten::Engine engine(argv[1]);
+    kitten::Engine engine(argv[1], dictionary);
     auto ready = clock::now();
     size_t samples = 0, chunks = 0;
     engine.stream(

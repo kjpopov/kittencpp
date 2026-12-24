@@ -41,7 +41,7 @@ add_custom_command(OUTPUT entities.inc
   COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/entities.py" "${CMAKE_CURRENT_BINARY_DIR}/entities.inc"
   DEPENDS tools/entities.py
   VERBATIM)
-add_library(kitten STATIC src/kitten.cpp src/frontend.cpp "${CMAKE_CURRENT_BINARY_DIR}/entities.inc")
+add_library(kitten STATIC src/kitten.cpp src/frontend.cpp src/dictionary.cpp "${CMAKE_CURRENT_BINARY_DIR}/entities.inc")
 target_include_directories(kitten PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(kitten PUBLIC cxx_std_23)
 target_link_libraries(kitten PUBLIC Threads::Threads)
@@ -87,6 +87,8 @@ if(BUILD_TESTING)
   target_link_libraries(frontend_test PRIVATE kitten json-c::json-c)
   add_test(NAME markdown COMMAND frontend_test "${KITTEN_MODEL_DIR}")
   add_test(NAME cli COMMAND kittencpp "${KITTEN_MODEL_DIR}" eleanor cli-test.wav "Hello, world!")
+  add_test(NAME dictionary COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/dictionary.py"
+           $<TARGET_FILE:kittencpp> "${KITTEN_MODEL_DIR}")
   add_test(NAME timing_output COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/timing_output.py"
            $<TARGET_FILE:kittencpp> "${KITTEN_MODEL_DIR}")
   add_test(NAME listening_review COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/listening_review.py")

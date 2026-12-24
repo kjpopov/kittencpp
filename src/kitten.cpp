@@ -72,12 +72,14 @@ struct Engine::Impl {
     Speech render(Tokens& tokens, std::string_view text, std::string_view voice, float speed, bool first_chunk,
                   const std::stop_token& stop);
     Json lexicon, vocab;
+    Overrides overrides;
     Archive voices;
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "kitten"};
     Ort::Session session{nullptr};
 
-    explicit Impl(const std::filesystem::path& dir)
+    Impl(const std::filesystem::path& dir, const std::filesystem::path& path)
         : lexicon(dictionary(dir / "g2p/cmu_misaki_us.json")), vocab(dictionary(dir / "vocab.json")),
+          overrides(load_overrides(path, lexicon.get(), vocab.get())),
           voices(zip_open((dir / "voices_en.npz").c_str(), ZIP_RDONLY, nullptr), zip_discard) {
         if (!voices) throw runtime_error("Cannot open voices_en.npz");
         Ort::SessionOptions options;
@@ -86,7 +88,8 @@ struct Engine::Impl {
     }
 };
 
-Engine::Engine(const std::filesystem::path& dir) : impl(std::make_unique<Impl>(dir)) {}
+Engine::Engine(const std::filesystem::path& dir, const std::filesystem::path& path)
+    : impl(std::make_unique<Impl>(dir, path)) {}
 Engine::~Engine() = default;
 
 Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile,
@@ -122,7 +125,7 @@ void Engine::stream(std::string_view text, std::string_view voice, float speed,
             check_stop(stop);
             first = false;
         },
-        profile, stop, resume);
+        profile, stop, resume, impl->overrides);
 }
 
 Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed,

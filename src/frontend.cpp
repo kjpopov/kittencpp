@@ -323,15 +323,15 @@ std::string expand(json_object* lexicon, string_view phrase) {
 
 template <class Emit>
 void scan(string_view text, std::span<const Slice> remaining, json_object* lexicon, const std::stop_token& stop,
-          Emit emit) {
-    constexpr size_t max_word_size = 32;
+          Emit emit, const Overrides& overrides = {}) {
     std::string word;
     size_t begin = 0, end = 0;
     auto finish_word = [&] {
         if (word.empty()) return true;
         // An apostrophe belongs to the word only if another letter followed it.
         if (word.back() == '\'') word.pop_back();
-        const bool more = emit(Unit{begin, end, pronounce(lexicon, word)});
+        const auto match = overrides.find(word);
+        const bool more = emit(Unit{begin, end, match == overrides.end() ? pronounce(lexicon, word) : match->second});
         word.clear();
         return more;
     };
@@ -497,7 +497,7 @@ size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budg
 } // namespace
 
 void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
-            ReadingProfile profile, const std::stop_token& stop, ResumeFrom resume) {
+            ReadingProfile profile, const std::stop_token& stop, ResumeFrom resume, const Overrides& overrides) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
@@ -512,22 +512,15 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
     auto budget = profile == ReadingProfile::narration ? narration : interactive;
     std::vector<WordTokens> pending;
     size_t total = 0;
-    auto id = [&](string_view symbol) {
-        auto* entry = json_object_object_get(vocab, std::string(symbol).c_str());
-        if (!json_object_is_type(entry, json_type_int) || json_object_get_int(entry) < 1 ||
-            json_object_get_int(entry) > 177)
-            throw std::runtime_error("Invalid phoneme in model vocabulary");
-        return json_object_get_int64(entry);
-    };
     auto flush = [&] {
         const auto count = choose_break(pending, total, budget);
         Tokens chunk;
         for (const auto& word : std::span(pending).first(count)) {
-            if (!chunk.spans.empty()) chunk.ids.push_back(id(" "));
+            if (!chunk.spans.empty()) chunk.ids.push_back(token_id(vocab, " "));
             const auto first = chunk.ids.size();
             chunk.ids.insert(chunk.ids.end(), word.ids.begin(), word.ids.end());
             chunk.spans.push_back({first, chunk.ids.size(), word.begin, word.end});
-            if (word.mark) chunk.ids.push_back(id(string_view(&word.mark, 1)));
+            if (word.mark) chunk.ids.push_back(token_id(vocab, string_view(&word.mark, 1)));
             total -= word.cost();
         }
         pending.erase(pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(count));
@@ -535,29 +528,25 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         emit(chunk);
         if (profile == ReadingProfile::adaptive) budget = narration;
     };
-    scan(text, slices, lexicon, stop, [&](const Unit& unit) {
-        if (unit.punctuation) {
-            if (pending.empty()) return true;
-            auto& word = pending.back();
-            if (!word.mark) ++total;
-            if (!word.mark || ",;:"sv.find(word.mark) != string_view::npos) word.mark = unit.punctuation;
-            word.block_end |= unit.block_end;
+    scan(
+        text, slices, lexicon, stop,
+        [&](const Unit& unit) {
+            if (unit.punctuation) {
+                if (pending.empty()) return true;
+                auto& word = pending.back();
+                if (!word.mark) ++total;
+                if (!word.mark || ",;:"sv.find(word.mark) != string_view::npos) word.mark = unit.punctuation;
+                word.block_end |= unit.block_end;
+                return true;
+            }
+            if (unit.end <= offset) return true;
+            // Wait for all punctuation on the preceding word before choosing a break.
+            while (total >= budget.target + budget.min_tail) flush();
+            pending.push_back({unit.begin, unit.end, phoneme_ids(vocab, unit.phones)});
+            total += pending.back().cost();
             return true;
-        }
-        if (unit.end <= offset) return true;
-        // Wait for all punctuation on the preceding word before choosing a break.
-        while (total >= budget.target + budget.min_tail) flush();
-        std::vector<int64_t> ids;
-        for (size_t i = 0; i < unit.phones.size();) {
-            const auto start = i++;
-            while (i < unit.phones.size() && (static_cast<unsigned char>(unit.phones[i]) & 0xc0U) == 0x80) ++i;
-            ids.push_back(id(string_view(unit.phones).substr(start, i - start)));
-        }
-        if (ids.empty() || ids.size() > 508) throw std::runtime_error("Invalid pronunciation length");
-        pending.push_back({unit.begin, unit.end, std::move(ids)});
-        total += pending.back().cost();
-        return true;
-    });
+        },
+        overrides);
     check_stop(stop);
     if (pending.empty() && resume.byte == 0) throw std::runtime_error("No speakable English text in input");
     while (!pending.empty()) flush();
