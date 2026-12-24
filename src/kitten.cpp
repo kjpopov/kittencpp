@@ -69,7 +69,8 @@ std::vector<size_t> offsets(const Ort::Value& durations, size_t count, size_t sa
 } // namespace
 
 struct Engine::Impl {
-    Speech render(Tokens& tokens, std::string_view text, std::string_view voice, float speed, bool first_chunk);
+    Speech render(Tokens& tokens, std::string_view text, std::string_view voice, float speed, bool first_chunk,
+                  const std::stop_token& stop);
     Json lexicon, vocab;
     Archive voices;
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "kitten"};
@@ -88,7 +89,8 @@ struct Engine::Impl {
 Engine::Engine(const std::filesystem::path& dir) : impl(std::make_unique<Impl>(dir)) {}
 Engine::~Engine() = default;
 
-Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile) {
+Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile,
+                     std::stop_token stop) {
     Speech all;
     stream(
         text, voice, speed,
@@ -100,25 +102,30 @@ Speech Engine::speak(std::string_view text, std::string_view voice, float speed,
             }
             all.samples.insert(all.samples.end(), chunk.samples.begin(), chunk.samples.end());
         },
-        profile);
+        profile, std::move(stop));
     return all;
 }
 
 void Engine::stream(std::string_view text, std::string_view voice, float speed,
-                    const std::function<void(Speech&&)>& emit, ReadingProfile profile) {
+                    const std::function<void(Speech&&)>& emit, ReadingProfile profile, std::stop_token stop) {
+    check_stop(stop);
     if (!(speed >= 0.5f && speed <= 2.f)) throw runtime_error("Speed must be between 0.5 and 2");
     bool first = true;
     encode(
         text, impl->lexicon.get(), impl->vocab.get(),
         [&](Tokens& tokens) {
-            emit(impl->render(tokens, text, voice, speed, first));
+            check_stop(stop);
+            auto speech = impl->render(tokens, text, voice, speed, first, stop);
+            check_stop(stop);
+            emit(std::move(speech));
+            check_stop(stop);
             first = false;
         },
-        profile);
+        profile, stop);
 }
 
 Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_view voice, float speed,
-                            bool first_chunk) {
+                            bool first_chunk, const std::stop_token& stop) {
     auto style = read_style(voices.get(), voice, tokens.ids.size());
     auto cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     const int64_t ids_shape[]{1, static_cast<int64_t>(tokens.ids.size())}, style_shape[]{1, 256}, speed_shape[]{1};
@@ -127,7 +134,23 @@ Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_v
                         Ort::Value::CreateTensor(cpu, &speed, 1, speed_shape, 1)};
     const char* names[]{"input_ids", "style", "speed"};
     const char* outputs[]{"waveform", "durations"};
-    auto result = session.Run(Ort::RunOptions{}, names, inputs, 3, outputs, 2);
+    Ort::Value result[]{Ort::Value{nullptr}, Ort::Value{nullptr}};
+    try {
+        Ort::RunOptions options;
+        // The callback unregisters (and waits for a racing request) before options
+        // is destroyed. A termination flag belongs only to this single run.
+        std::stop_callback interrupt(stop, [&options]() noexcept {
+            // Use the nonthrowing API on the requesting thread. Even if the
+            // backend cannot interrupt, discard its result on the worker.
+            Ort::Status status{Ort::GetApi().RunOptionsSetTerminate(options)};
+        });
+        check_stop(stop);
+        session.Run(options, names, inputs, 3, outputs, result, 2);
+    } catch (const Ort::Exception&) {
+        check_stop(stop);
+        throw;
+    }
+    check_stop(stop);
     auto info = result[0].GetTensorTypeAndShapeInfo();
     auto n = info.GetElementCount();
     if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || n == 0 || n > size_t{sample_rate} * 180)

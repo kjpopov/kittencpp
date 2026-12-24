@@ -33,7 +33,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Offer interactive, narration and adaptive profiles. Default to adaptive: start with a short phrase, then plan longer chunks. Use the same deterministic plan for `stream` and `speak` with identical settings.
 - [x] Prefer paragraph, sentence and clause boundaries before falling back to words. Merge short endings within the 512-token limit, including padding. Measure time to first audio.
 - [ ] Compare long sentences and short endings in a blind listening test against the previous planner.
-- [ ] Support cooperative cancellation. Measure stop latency, prevent further callbacks after cancellation completes and verify that the loaded engine can be reused.
+- [x] Support [cooperative cancellation](embedding.md#stop-a-reading). Measure stop latency, prevent further callbacks after cancellation completes and verify that the loaded engine can be reused.
 - [ ] Resume from a UTF-8 byte offset with configurable word, sentence or paragraph boundaries. Preserve Markdown context and treat a click inside `$12.50` as a selection of the whole amount.
 - [ ] Test click-to-seek and synchronized highlighting in a screen reader using the engine's source ranges. Let the application buffer playback, replay cached audio and prioritize synthesis at the new position.
 
