@@ -35,6 +35,17 @@ for (const auto& word : speech.words) {
 
 `speak` assembles the whole recording in memory. Each word has a byte range in the original UTF-8 document and a sample range in the complete recording. Both ranges exclude their end. See [word timings](usage.md#word-timings) for Markdown examples.
 
+## Override pronunciations
+
+Pass the path to a [version 1 dictionary](usage.md#pronunciation-dictionaries) when constructing the engine:
+
+```cpp
+kitten::Engine reader("build-check/model", "build-check/words.dict");
+auto result = reader.speak("I read the API.");
+```
+
+The engine reads and validates the dictionary once. An invalid entry throws `std::runtime_error` with the line number. Construct a new engine to reload edits. Both `speak` and `stream` keep a single `Word` for each override, including when resuming inside it.
+
 ## Stream long documents
 
 Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.

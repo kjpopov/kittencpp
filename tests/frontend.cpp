@@ -1,4 +1,5 @@
 #include "frontend.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <json-c/json.h>
@@ -20,6 +21,32 @@ int main(int argc, char** argv) try {
                        [&](const kitten::Tokens& chunk) { ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end()); });
         return ids;
     };
+    // Resume within a formatted word. Every expansion must stay in one span,
+    // including the last and first words on either side of each chunk join.
+    const kitten::Overrides overrides{{"api", "ˈA pˈi ˈI"}, {"one", "tˈu"}};
+    const auto spoken_api = tokens("ay pee eye");
+    std::string repeated = "Skip. ";
+    for (int i = 0; i < 40; ++i) repeated += "A**PI** ";
+    size_t seen = 0, chunks = 0;
+    kitten::encode(
+        repeated, lexicon.get(), vocab.get(),
+        [&](const kitten::Tokens& chunk) {
+            ++chunks;
+            for (const auto& span : chunk.spans) {
+                const auto begin = 6 + seen++ * 8;
+                if (span.begin_byte != begin || span.end_byte != begin + 5 ||
+                    !std::equal(chunk.ids.data() + span.first, chunk.ids.data() + span.last, spoken_api.begin() + 1,
+                                spoken_api.end() - 3))
+                    throw std::runtime_error("Split or mispronounced an override");
+            }
+        },
+        kitten::ReadingProfile::interactive, {}, {9}, overrides);
+    if (seen != 40 || chunks < 2) throw std::runtime_error("Lost a dictionary entry at a chunk boundary");
+    std::vector<int64_t> numbers;
+    kitten::encode(
+        "one 1", lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) { numbers = chunk.ids; },
+        kitten::ReadingProfile::adaptive, {}, {}, overrides);
+    if (numbers != tokens("two one")) throw std::runtime_error("An override changed a generated number");
     if (tokens("englishonly") != tokens("English only") || tokens("65%") != tokens("sixty five percent") ||
         tokens("1.5×") != tokens("one point five times"))
         throw std::runtime_error("Normalization mismatch");

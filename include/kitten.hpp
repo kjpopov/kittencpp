@@ -44,7 +44,8 @@ public:
 
 class Engine {
 public:
-    explicit Engine(const std::filesystem::path& model_dir);
+    // Read an optional versioned English pronunciation file once, before synthesis.
+    explicit Engine(const std::filesystem::path& model_dir, const std::filesystem::path& dictionary = {});
     ~Engine();
     // Both calls throw Cancelled on observing a stop request. Wait for the call
     // to finish before reusing the engine or releasing callback state.
