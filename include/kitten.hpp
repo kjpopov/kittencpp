@@ -14,10 +14,19 @@ namespace kitten {
 inline constexpr unsigned sample_rate = 24000;
 inline constexpr std::size_t max_input_bytes = std::size_t{1024} * 1024;
 
+// First match wins: application, user, then packs in the specified order.
+struct Dictionaries {
+    std::filesystem::path application;
+    std::filesystem::path user;
+    std::vector<std::filesystem::path> packs;
+};
+
 struct Word {
     std::string text;
     std::size_t begin_byte, end_byte;     // Source text, half-open
     std::size_t begin_sample, end_sample; // Returned audio, half-open
+    // application, user, pack:N (one-based), builtin, compound, spelling or generated.
+    std::string source = "builtin";
 };
 
 struct Speech {
@@ -46,6 +55,7 @@ class Engine {
 public:
     // Read an optional versioned English pronunciation file once, before synthesis.
     explicit Engine(const std::filesystem::path& model_dir, const std::filesystem::path& dictionary = {});
+    static Engine with_dictionaries(const std::filesystem::path& model_dir, const Dictionaries& dictionaries);
     ~Engine();
     // Both calls throw Cancelled on observing a stop request. Wait for the call
     // to finish before reusing the engine or releasing callback state.
@@ -57,6 +67,7 @@ public:
 
 private:
     struct Impl;
+    explicit Engine(std::unique_ptr<Impl> implementation);
     std::unique_ptr<Impl> impl;
 };
 } // namespace kitten

@@ -46,6 +46,19 @@ auto result = reader.speak("I read the API.");
 
 The engine reads and validates the dictionary once. An invalid entry throws `std::runtime_error` with the line number. Construct a new engine to reload edits. Both `speak` and `stream` keep a single `Word` for each override, including when resuming inside it.
 
+Use `Engine::with_dictionaries` to combine local files. Every field is optional. The [lookup order](usage.md#layer-dictionaries-and-domain-packs) is application, user, packs in order, then built-in vocabulary.
+
+```cpp
+kitten::Dictionaries files;
+files.packs = {"packs/technology.dict"};
+// Set files.application or files.user to add higher-priority dictionaries.
+auto reader = kitten::Engine::with_dictionaries("build-check/model", files);
+auto result = reader.speak("The API returns JSON.");
+// result.words[1].source == "pack:1"
+```
+
+`Word::source` reports the pronunciation chosen for that word in both `stream` and `speak`. Pack numbers start at one and follow `files.packs`. The single-file constructor treats its dictionary as the user layer.
+
 ## Stream long documents
 
 Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.

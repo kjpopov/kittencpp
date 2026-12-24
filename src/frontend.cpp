@@ -188,13 +188,13 @@ string_view lookup(json_object* lexicon, string_view key) {
     return json_object_get_string(entry);
 }
 
-std::string pronounce(json_object* lexicon, string_view word) {
-    if (auto phones = lookup(lexicon, word); !phones.empty()) return std::string(phones);
+Pronunciation resolve(json_object* lexicon, string_view word) {
+    if (auto phones = lookup(lexicon, word); !phones.empty()) return {std::string(phones), "builtin"};
     // Prefer a pair of known words for joined names such as englishonly.
     for (size_t cut = word.size(); cut >= 6; --cut) {
         auto left = lookup(lexicon, word.substr(0, cut - 3));
         auto right = lookup(lexicon, word.substr(cut - 3));
-        if (!left.empty() && !right.empty()) return std::string(left) + " " + std::string(right);
+        if (!left.empty() && !right.empty()) return {std::string(left) + " " + std::string(right), "compound"};
     }
     constexpr string_view names[]{"ˈA",  "bˈi", "sˈi", "dˈi", "ˈi",       "ˈɛf",  "ʤˈi", "ˈAʧ",  "ˈI",
                                   "ʤˈA", "kˈA", "ˈɛl", "ˈɛm", "ˈɛn",      "ˈO",   "pˈi", "kjˈu", "ˈɑɹ",
@@ -205,8 +205,10 @@ std::string pronounce(json_object* lexicon, string_view word) {
         if (!result.empty()) result += ' ';
         result += names[ch - 'a'];
     }
-    return result;
+    return {std::move(result), "spelling"};
 }
+
+std::string pronounce(json_object* lexicon, string_view word) { return resolve(lexicon, word).phones; }
 
 std::string number(json_object* lexicon, string_view digits) {
     constexpr string_view small[]{"zero",     "one",     "two",     "three",     "four",     "five",    "six",
@@ -250,6 +252,7 @@ struct Unit {
     char punctuation = 0;
     bool block_end = false;
     bool paragraph_end = false;
+    std::string source = "generated";
 };
 
 #ifdef KITTEN_GRAMMAR_DIR
@@ -331,9 +334,11 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
         // An apostrophe belongs to the word only if another letter followed it.
         if (word.back() == '\'') word.pop_back();
         const auto match = overrides.find(word);
-        const bool more = emit(Unit{begin, end, match == overrides.end() ? pronounce(lexicon, word) : match->second});
+        auto reading = match == overrides.end() ? resolve(lexicon, word) : match->second;
         word.clear();
-        return more;
+        Unit unit{begin, end, std::move(reading.phones)};
+        unit.source = std::move(reading.source);
+        return emit(unit);
     };
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining, stop);
@@ -463,6 +468,7 @@ size_t resume_offset(string_view text, std::span<const Slice> slices, json_objec
 struct WordTokens {
     size_t begin, end;
     std::vector<int64_t> ids;
+    std::string source;
     char mark = 0;
     bool block_end = false;
 
@@ -519,7 +525,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
             if (!chunk.spans.empty()) chunk.ids.push_back(token_id(vocab, " "));
             const auto first = chunk.ids.size();
             chunk.ids.insert(chunk.ids.end(), word.ids.begin(), word.ids.end());
-            chunk.spans.push_back({first, chunk.ids.size(), word.begin, word.end});
+            chunk.spans.push_back({first, chunk.ids.size(), word.begin, word.end, word.source});
             if (word.mark) chunk.ids.push_back(token_id(vocab, string_view(&word.mark, 1)));
             total -= word.cost();
         }
@@ -542,7 +548,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
             if (unit.end <= offset) return true;
             // Wait for all punctuation on the preceding word before choosing a break.
             while (total >= budget.target + budget.min_tail) flush();
-            pending.push_back({unit.begin, unit.end, phoneme_ids(vocab, unit.phones)});
+            pending.push_back({unit.begin, unit.end, phoneme_ids(vocab, unit.phones), unit.source});
             total += pending.back().cost();
             return true;
         },

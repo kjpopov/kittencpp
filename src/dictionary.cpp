@@ -65,7 +65,8 @@ std::string respell(json_object* lexicon, string_view words) {
     }
 }
 
-void parse_entry(string_view line, Overrides& entries, json_object* lexicon, json_object* vocab) {
+void parse_entry(string_view line, const std::string& source, Overrides& entries, json_object* lexicon,
+                 json_object* vocab) {
     auto word = key(line.substr(0, line.find(' ')));
     line.remove_prefix(word.size());
     std::string phones;
@@ -76,12 +77,12 @@ void parse_entry(string_view line, Overrides& entries, json_object* lexicon, jso
     else
         throw std::runtime_error("Expected 'WORD say WORDS' or 'WORD phones PHONEMES'");
     phoneme_ids(vocab, phones, true);
-    if (!entries.emplace(std::move(word), std::move(phones)).second) throw std::runtime_error("Duplicate word");
+    if (!entries.emplace(std::move(word), Pronunciation{std::move(phones), source}).second)
+        throw std::runtime_error("Duplicate word");
 }
-} // namespace
 
-Overrides load_overrides(const std::filesystem::path& path, json_object* lexicon, json_object* vocab) {
-    if (path.empty()) return {};
+Overrides load_file(const std::filesystem::path& path, const std::string& source, json_object* lexicon,
+                    json_object* vocab) {
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("Cannot open pronunciation dictionary");
     std::string data(max_input_bytes + 1, '\0');
@@ -99,7 +100,7 @@ Overrides load_overrides(const std::filesystem::path& path, json_object* lexicon
             if (number == 1) {
                 if (line != "kitten-dictionary 1") throw std::runtime_error("Expected 'kitten-dictionary 1'");
             } else if (!line.empty()) {
-                parse_entry(line, entries, lexicon, vocab);
+                parse_entry(line, source, entries, lexicon, vocab);
             }
         } catch (const std::runtime_error& error) {
             throw std::runtime_error("Dictionary line " + std::to_string(number) + ": " + error.what());
@@ -107,5 +108,22 @@ Overrides load_overrides(const std::filesystem::path& path, json_object* lexicon
         if (newline == remaining.npos) return entries;
         remaining.remove_prefix(newline + 1);
     }
+}
+} // namespace
+
+Overrides load_overrides(const Dictionaries& dictionaries, json_object* lexicon, json_object* vocab) {
+    Overrides result;
+    auto add = [&](const std::filesystem::path& path, const std::string& source) {
+        try {
+            // Validate even shadowed entries. merge transfers only keys absent from higher layers.
+            result.merge(load_file(path, source, lexicon, vocab));
+        } catch (const std::runtime_error& error) {
+            throw std::runtime_error(source + ": " + error.what());
+        }
+    };
+    if (!dictionaries.application.empty()) add(dictionaries.application, "application");
+    if (!dictionaries.user.empty()) add(dictionaries.user, "user");
+    for (size_t i = 0; i < dictionaries.packs.size(); ++i) add(dictionaries.packs[i], "pack:" + std::to_string(i + 1));
+    return result;
 }
 } // namespace kitten

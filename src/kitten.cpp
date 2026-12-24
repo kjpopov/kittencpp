@@ -77,9 +77,9 @@ struct Engine::Impl {
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "kitten"};
     Ort::Session session{nullptr};
 
-    Impl(const std::filesystem::path& dir, const std::filesystem::path& path)
+    Impl(const std::filesystem::path& dir, const Dictionaries& dictionaries)
         : lexicon(dictionary(dir / "g2p/cmu_misaki_us.json")), vocab(dictionary(dir / "vocab.json")),
-          overrides(load_overrides(path, lexicon.get(), vocab.get())),
+          overrides(load_overrides(dictionaries, lexicon.get(), vocab.get())),
           voices(zip_open((dir / "voices_en.npz").c_str(), ZIP_RDONLY, nullptr), zip_discard) {
         if (!voices) throw runtime_error("Cannot open voices_en.npz");
         Ort::SessionOptions options;
@@ -89,7 +89,11 @@ struct Engine::Impl {
 };
 
 Engine::Engine(const std::filesystem::path& dir, const std::filesystem::path& path)
-    : impl(std::make_unique<Impl>(dir, path)) {}
+    : Engine(std::make_unique<Impl>(dir, Dictionaries{{}, path, {}})) {}
+Engine::Engine(std::unique_ptr<Impl> implementation) : impl(std::move(implementation)) {}
+Engine Engine::with_dictionaries(const std::filesystem::path& dir, const Dictionaries& dictionaries) {
+    return Engine(std::make_unique<Impl>(dir, dictionaries));
+}
 Engine::~Engine() = default;
 
 Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile,
@@ -185,9 +189,9 @@ Speech Engine::Impl::render(Tokens& tokens, std::string_view text, std::string_v
         speech.samples[i] *= gain;
         speech.samples[n - i - 1] *= gain;
     }
-    for (auto [first, last, begin, end] : tokens.spans)
+    for (const auto& [first, last, begin, end, source] : tokens.spans)
         speech.words.push_back(
-            {std::string(text.substr(begin, end - begin)), begin, end, pos[first] - lead, pos[last] - lead});
+            {std::string(text.substr(begin, end - begin)), begin, end, pos[first] - lead, pos[last] - lead, source});
     return speech;
 }
 } // namespace kitten
