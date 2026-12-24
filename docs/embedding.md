@@ -20,7 +20,7 @@ for (const auto& word : speech.words) {
 
 Use `engine.stream(text, voice, speed, callback)` to receive a `kitten::Speech&&` per chunk. Byte offsets still refer to the original document. Sample positions start at zero in each chunk. Add the number of samples already emitted to each position for a continuous timeline.
 
-Both methods accept a [reading profile](usage.md#reading-profiles) as their final argument. The default is `kitten::ReadingProfile::adaptive`. For example:
+Both methods accept a [reading profile](usage.md#reading-profiles) followed by an optional `std::stop_token`. The default profile is `kitten::ReadingProfile::adaptive`. For example:
 
 ```cpp
 engine.stream(text, "danny", 1.0f, callback, kitten::ReadingProfile::interactive);
@@ -32,6 +32,34 @@ Each call plans the same chunk boundaries for the same document and profile, ind
 The planner looks ahead to avoid leaving fewer than 24 tokens (interactive) or 48 tokens (narration) at the end. If the passage exceeds the target without a suitable block or sentence break, the planner tries clause punctuation, then a word boundary. A single long pronunciation can exceed the target; the 512-token model limit includes padding.
 
 After the first chunk, the engine checks the waveform for speech inside the model's predicted leading silence. It keeps a 25 ms lead-in when available and moves the first highlight to the frame containing the early sound. Use the timings returned with each recording: small variations in the waveform can change how much padding is trimmed.
+
+## Stop a reading
+
+Give each reading its own stop token. For example, run synthesis on a `std::jthread` (include `<thread>` and `<exception>`) and keep the engine, document and callback alive until the thread finishes:
+
+```cpp
+std::exception_ptr failure;
+std::jthread reader([&](std::stop_token stop) {
+    try {
+        engine.stream(text, "eleanor", 1.f, callback,
+                      kitten::ReadingProfile::interactive, stop);
+    } catch (const kitten::Cancelled&) {
+        // The reader stopped or moved to another passage.
+    } catch (...) {
+        failure = std::current_exception();
+    }
+});
+
+// When the user presses Stop:
+reader.request_stop();
+reader.join();
+if (failure) std::rethrow_exception(failure);
+// The same engine is ready for a new request.
+```
+
+The engine checks for cancellation while preparing text and asks ONNX Runtime to interrupt active inference. A stop request can race with a callback or normal completion. Callbacks run synchronously on the synthesis thread; an active callback must return before cancellation can finish. Once `stream` exits there are no outstanding callbacks. You can also request a stop from a callback using a `std::stop_source`; avoid joining the worker from itself.
+
+When either method observes a stop request, it throws `kitten::Cancelled`. `speak` discards the partial recording. For streaming playback, the application owns previously delivered audio and should clear its playback queue when stopping. To measure synthesis stop latency locally, run `ctest --test-dir build-check/release -V -R '^cancellation$'` after a release build.
 
 ## Model details
 

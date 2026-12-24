@@ -1,9 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,15 +28,22 @@ struct Speech {
 // Adaptive uses the interactive budget once, then switches to narration.
 enum class ReadingProfile : std::uint8_t { adaptive, interactive, narration };
 
+class Cancelled final : public std::exception {
+public:
+    const char* what() const noexcept override { return "Speech synthesis cancelled"; }
+};
+
 class Engine {
 public:
     explicit Engine(const std::filesystem::path& model_dir);
     ~Engine();
+    // Both calls throw Cancelled on observing a stop request. Wait for the call
+    // to finish before reusing the engine or releasing callback state.
     Speech speak(std::string_view text, std::string_view voice = "eleanor", float speed = 1.f,
-                 ReadingProfile profile = ReadingProfile::adaptive);
+                 ReadingProfile profile = ReadingProfile::adaptive, std::stop_token stop = {});
     // Each chunk has document-relative byte offsets and chunk-relative sample offsets.
     void stream(std::string_view text, std::string_view voice, float speed, const std::function<void(Speech&&)>& emit,
-                ReadingProfile profile = ReadingProfile::adaptive);
+                ReadingProfile profile = ReadingProfile::adaptive, std::stop_token stop = {});
 
 private:
     struct Impl;

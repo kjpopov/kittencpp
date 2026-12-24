@@ -26,6 +26,7 @@ struct Slice {
 };
 struct Markdown {
     string_view source;
+    const std::stop_token& stop;
     std::vector<Slice> slices;
     std::exception_ptr error;
     bool code = false;
@@ -34,7 +35,7 @@ struct Markdown {
         if (!slices.empty() && (!slices.back().pause || mark == '.')) slices.back().pause = mark;
     }
 
-    explicit Markdown(string_view text) : source(text) {
+    Markdown(string_view text, const std::stop_token& token) : source(text), stop(token) {
         MD_PARSER parser{};
         parser.flags = MD_FLAG_TABLES | MD_FLAG_STRIKETHROUGH | MD_FLAG_TASKLISTS;
         parser.enter_block = [](MD_BLOCKTYPE type, void*, void* ctx) {
@@ -50,6 +51,7 @@ struct Markdown {
         parser.enter_span = parser.leave_span = [](MD_SPANTYPE, void*, void*) { return 0; };
         parser.text = [](MD_TEXTTYPE type, const char* p, MD_SIZE len, void* ctx) {
             auto& md = *static_cast<Markdown*>(ctx);
+            if (md.stop.stop_requested()) return 1;
             if (type == MD_TEXT_BR) md.pause('.');
             if (md.code || (type != MD_TEXT_NORMAL && type != MD_TEXT_CODE && type != MD_TEXT_ENTITY)) return 0;
             // Inline code can also generate synthetic whitespace outside the source.
@@ -65,6 +67,7 @@ struct Markdown {
         };
         if (md_parse(text.data(), static_cast<MD_SIZE>(text.size()), &parser, this)) {
             if (error) std::rethrow_exception(error);
+            check_stop(stop);
             throw std::runtime_error("Markdown parsing failed");
         }
     }
@@ -112,7 +115,8 @@ struct DecodedRun {
     char pause;
     bool literal;
 
-    DecodedRun(string_view source, std::span<const Slice>& remaining) : base(remaining.front().begin) {
+    DecodedRun(string_view source, std::span<const Slice>& remaining, const std::stop_token& stop)
+        : base(remaining.front().begin) {
         size_t count = 1;
         while (count < remaining.size()) {
             const auto& prev = remaining[count - 1];
@@ -131,6 +135,7 @@ struct DecodedRun {
             return;
         }
         for (auto slice : run) {
+            check_stop(stop);
             const auto raw = source.substr(slice.begin, slice.size);
             if (slice.entity) {
                 const auto value = decode_entity(raw);
@@ -311,7 +316,7 @@ std::string expand(json_object* lexicon, string_view phrase) {
 }
 #endif
 
-template <class Emit> void scan(string_view text, json_object* lexicon, Emit emit) {
+template <class Emit> void scan(string_view text, json_object* lexicon, const std::stop_token& stop, Emit emit) {
     constexpr size_t max_word_size = 32;
     std::string word;
     size_t begin = 0, end = 0;
@@ -322,13 +327,14 @@ template <class Emit> void scan(string_view text, json_object* lexicon, Emit emi
         emit(Unit{begin, end, pronounce(lexicon, word)});
         word.clear();
     };
-    const Markdown md(text);
+    const Markdown md(text, stop);
     std::span<const Slice> remaining(md.slices);
     while (!remaining.empty()) {
-        const DecodedRun run(text, remaining);
+        const DecodedRun run(text, remaining, stop);
         const auto s = run.text();
         const auto size = s.size();
         for (size_t i = 0; i < size;) {
+            check_stop(stop);
             const auto start = i;
             const auto rest = s.substr(i);
             const bool boundary = i == 0 || run.start(i) != run.end(i);
@@ -449,7 +455,7 @@ size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budg
 } // namespace
 
 void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
-            ReadingProfile profile) {
+            ReadingProfile profile, const std::stop_token& stop) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
@@ -479,7 +485,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         emit(chunk);
         if (profile == ReadingProfile::adaptive) budget = narration;
     };
-    scan(text, lexicon, [&](const Unit& unit) {
+    scan(text, lexicon, stop, [&](const Unit& unit) {
         if (unit.punctuation) {
             if (pending.empty()) return;
             auto& word = pending.back();
@@ -500,6 +506,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
         pending.push_back({unit.begin, unit.end, std::move(ids)});
         total += pending.back().cost();
     });
+    check_stop(stop);
     if (pending.empty()) throw std::runtime_error("No speakable English text in input");
     while (!pending.empty()) flush();
 }

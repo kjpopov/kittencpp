@@ -35,6 +35,7 @@ find_path(ORT_INCLUDE onnxruntime_cxx_api.h HINTS ${ORT_ROOT}/include PATH_SUFFI
 find_library(ORT_LIB onnxruntime HINTS ${ORT_ROOT}/lib REQUIRED)
 
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+find_package(Threads REQUIRED)
 add_custom_command(OUTPUT entities.inc
   COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/entities.py" "${CMAKE_CURRENT_BINARY_DIR}/entities.inc"
   DEPENDS tools/entities.py
@@ -42,6 +43,7 @@ add_custom_command(OUTPUT entities.inc
 add_library(kitten STATIC src/kitten.cpp src/frontend.cpp "${CMAKE_CURRENT_BINARY_DIR}/entities.inc")
 target_include_directories(kitten PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(kitten PUBLIC cxx_std_23)
+target_link_libraries(kitten PUBLIC Threads::Threads)
 target_include_directories(kitten PUBLIC include)
 target_include_directories(kitten SYSTEM PRIVATE ${ORT_INCLUDE})
 target_link_libraries(kitten PRIVATE md4c::md4c json-c::json-c libzip::zip ${ORT_LIB})
@@ -70,6 +72,9 @@ if(BUILD_TESTING)
   add_executable(kitten_test tests/smoke.cpp)
   target_link_libraries(kitten_test PRIVATE kitten)
   add_test(NAME english COMMAND kitten_test "${KITTEN_MODEL_DIR}")
+  add_executable(cancellation_test tests/cancellation.cpp)
+  target_link_libraries(cancellation_test PRIVATE kitten)
+  add_test(NAME cancellation COMMAND cancellation_test "${KITTEN_MODEL_DIR}")
   add_executable(frontend_test tests/frontend.cpp)
   target_include_directories(frontend_test PRIVATE src)
   target_link_libraries(frontend_test PRIVATE kitten json-c::json-c)
@@ -78,7 +83,7 @@ if(BUILD_TESTING)
   add_test(NAME timing_output COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/timing_output.py"
            $<TARGET_FILE:kittencpp> "${KITTEN_MODEL_DIR}")
   add_test(NAME listening_review COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/listening_review.py")
-  list(APPEND kitten_targets kitten_test frontend_test)
+  list(APPEND kitten_targets kitten_test frontend_test cancellation_test)
   if(KITTEN_CONAN)
     target_compile_definitions(kitten_test PRIVATE KITTEN_TEST_GRAMMAR)
     target_compile_definitions(frontend_test PRIVATE KITTEN_TEST_GRAMMAR)
