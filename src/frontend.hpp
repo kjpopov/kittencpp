@@ -20,5 +20,6 @@ inline void check_stop(const std::stop_token& stop) {
 }
 
 void encode(std::string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
-            ReadingProfile profile = ReadingProfile::adaptive, const std::stop_token& stop = {});
+            ReadingProfile profile = ReadingProfile::adaptive, const std::stop_token& stop = {},
+            ResumeFrom resume = {});
 } // namespace kitten
