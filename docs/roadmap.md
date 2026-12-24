@@ -42,6 +42,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Document a [versioned dictionary format](usage.md#pronunciation-dictionaries) for respellings and validated phonemes. Report invalid entries with line numbers and preserve one source range per override.
 - [x] Resolve application overrides, user dictionaries, optional domain packs and the built-in dictionary in that order. Start with a [community technology pack](../packs/technology.dict). Keep synthesis offline and expose which source supplied a pronunciation.
 - [ ] Evaluate Mini's English grapheme-to-phoneme model after dictionary lookup and compound splitting. Compare unfamiliar names and technical terms with spelling in a blind listening test before enabling it by default. Keep spelling for initialisms.
+- [ ] Investigate weak initial consonants in Danny’s “She will lead the team tomorrow.” Compare complete sentences starting with sh, s, f, th and w across voices, including repeated runs and the untrimmed model output.
 - [ ] Choose readings from context, e.g. “I read yesterday” vs. “I read every day.”
 - [x] Test 12-hour times, dollar, pound and euro prices, and kilograms in sentences (`5:45 pm`, `$12.50`, `3.5 kg`).
 - [ ] Extend coverage to abbreviations, dates, other time formats, currencies, units and ranges.
