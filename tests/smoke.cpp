@@ -118,11 +118,13 @@ int main(int argc, char** argv) try {
         auto done = engine.speak(document, "eleanor", 1.f, kitten::ReadingProfile::interactive, {}, {offset});
         require(done.words.empty() && done.samples.empty(), "Unexpected speech after final word");
     }
+    bool rejected = false;
     try {
         engine.speak(text, "eleanor", 1.f, kitten::ReadingProfile::adaptive, {}, {text.size() + 1});
-        throw std::runtime_error("Accepted offset past end of document");
     } catch (const std::out_of_range&) {
+        rejected = true;
     }
+    require(rejected, "Accepted offset past end of document");
     // Otis starts the vowel in "Every" well inside the model's padding token.
     const std::string joined =
         "The committee reviewed the annual budget and decided that several important projects would continue "
