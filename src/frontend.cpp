@@ -253,6 +253,7 @@ struct Unit {
     bool block_end = false;
     bool paragraph_end = false;
     std::string source = "generated";
+    std::string spelling{};
 };
 
 #ifdef KITTEN_GRAMMAR_DIR
@@ -327,18 +328,23 @@ std::string expand(json_object* lexicon, string_view phrase) {
 template <class Emit>
 void scan(string_view text, std::span<const Slice> remaining, json_object* lexicon, const std::stop_token& stop,
           Emit emit, const Overrides& overrides = {}) {
-    std::string word;
+    std::string word, spelling;
     size_t begin = 0, end = 0;
     auto finish_word = [&] {
         if (word.empty()) return true;
         // An apostrophe belongs to the word only if another letter followed it.
-        if (word.back() == '\'') word.pop_back();
+        if (word.back() == '\'') {
+            word.pop_back();
+            spelling.pop_back();
+        }
         const auto match = overrides.find(word);
         auto reading = match == overrides.end() ? resolve(lexicon, word) : match->second;
         word.clear();
         Unit unit{begin, end, std::move(reading.phones)};
         unit.source = std::move(reading.source);
-        return emit(unit);
+        if (unit.source == "spelling") unit.spelling = std::move(spelling);
+        spelling.clear();
+        return emit(std::move(unit));
     };
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining, stop);
@@ -377,6 +383,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                     return;
                 if (word.empty()) begin = run.start(i);
                 word += ch;
+                spelling += rest.front() >= 'A' && rest.front() <= 'Z' ? rest.front() : ch;
                 i += width;
                 end = run.end(i);
                 if (word.size() == max_word_size && !finish_word()) return;
@@ -384,6 +391,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
             }
             if (ch == '\'' && !word.empty() && word.back() != '\'' && word.size() + 1 < max_word_size) {
                 word += ch;
+                spelling += ch;
                 i += width;
                 continue;
             }
@@ -503,7 +511,8 @@ size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budg
 } // namespace
 
 void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
-            ReadingProfile profile, const std::stop_token& stop, ResumeFrom resume, const Overrides& overrides) {
+            ReadingProfile profile, const std::stop_token& stop, ResumeFrom resume, const Overrides& overrides,
+            const G2p& g2p) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
@@ -536,7 +545,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
     };
     scan(
         text, slices, lexicon, stop,
-        [&](const Unit& unit) {
+        [&](Unit unit) {
             if (unit.punctuation) {
                 if (pending.empty()) return true;
                 auto& word = pending.back();
@@ -548,6 +557,15 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
             if (unit.end <= offset) return true;
             // Wait for all punctuation on the preceding word before choosing a break.
             while (total >= budget.target + budget.min_tail) flush();
+            // Preserve case across Markdown. Avoid guessing at initialisms and consonant strings.
+            const auto& word = unit.spelling;
+            if (g2p && word.size() >= 3 && word.find_first_of("abcdefghijklmnopqrstuvwxyz") != word.npos &&
+                word.find_first_of("aeiouyAEIOUY") != word.npos) {
+                if (auto phones = g2p(word, stop); !phones.empty()) {
+                    unit.phones = std::move(phones);
+                    unit.source = "g2p";
+                }
+            }
             pending.push_back({unit.begin, unit.end, phoneme_ids(vocab, unit.phones), unit.source});
             total += pending.back().cost();
             return true;
