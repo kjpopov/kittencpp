@@ -1,0 +1,4 @@
+{
+  global: kitten_*;
+  local: *;
+};

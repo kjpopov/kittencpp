@@ -41,6 +41,7 @@ struct Value::Field {
         toolchain = CMakeToolchain(self)
         toolchain.variables.update({
             "BUILD_SHARED_LIBS": False,
+            "CMAKE_POSITION_INDEPENDENT_CODE": True,
             "BUILD_TESTING": False,
             "KITTEN_BUILD_CLI": False,
             "KITTEN_DATA_DIR": str(Path(self.build_folder) / "grammar"),
