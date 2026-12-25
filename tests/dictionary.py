@@ -30,6 +30,13 @@ with tempfile.TemporaryDirectory() as directory:
     if [row[3:] for row in actual] != expected:
         raise RuntimeError("Overrides do not match the equivalent spoken phrase")
 
+    passage = "I read every day. I read yesterday."
+    actual = rows("--sources", passage)
+    reference = rows("I reed every day. I red yesterday.")
+    if ([row[-1] for row in actual if row[0] == b"read"] != [b"context", b"builtin"] or
+            [row[3:5] for row in actual] != [row[3:] for row in reference]):
+        raise RuntimeError(f"Unexpected contextual readings or timings: {actual!r}")
+
     # Test all tiers in one sentence. Each layer supplies a distinct reading
     # even where lower-priority files also define the same word.
     app = Path(directory) / "app.dict"

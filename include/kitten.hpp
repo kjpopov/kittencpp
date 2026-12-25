@@ -28,7 +28,7 @@ struct Word {
     std::string text;
     std::size_t begin_byte, end_byte;     // Source text, half-open
     std::size_t begin_sample, end_sample; // Returned audio, half-open
-    // application, user, pack:N (one-based), builtin, compound, g2p, spelling or generated.
+    // application, user, pack:N (one-based), builtin, context, compound, g2p, spelling or generated.
     std::string source = "builtin";
 };
 
