@@ -46,13 +46,16 @@ KITTEN_API uint32_t kitten_sample_rate(void);
 KITTEN_API const char* kitten_status_message(kitten_status status);
 
 // Pass a trusted NUL-terminated UTF-8 directory. Use each engine from one
-// thread at a time. Both creation functions set *out to NULL on failure.
+// thread at a time. Destroy any previous engine before reusing its output
+// variable. This call overwrites *out and sets it to NULL on failure.
 KITTEN_API kitten_status kitten_engine_create(const char* model_dir, kitten_engine** out);
 KITTEN_API void kitten_engine_destroy(kitten_engine* engine);
 
 // Synchronous. Input buffers are borrowed only for this call. Pass up to 1 MiB
 // of nonempty UTF-8 without NULs, a NUL-terminated voice name and speed in [0.5, 2].
 // The caller owns the returned recording independently of the engine.
+// Destroy any previous recording before reusing its output variable.
+// This call overwrites *out and sets it to NULL on failure.
 KITTEN_API kitten_status kitten_engine_speak(kitten_engine* engine, const char* text, size_t text_bytes,
                                              const char* voice, float speed, kitten_speech** out);
 // Both destroy functions accept NULL. Destroy each live handle exactly once.
