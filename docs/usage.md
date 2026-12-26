@@ -8,7 +8,7 @@ After [building kittencpp](build.md), run these examples from the repository roo
 ./build-check/release/kittencpp build-check/model iris notes.wav - < notes.md > notes.tsv
 ```
 
-Use a trusted model directory or [`@mini` for verified offline discovery](build.md#offline-model-discovery). Use `-` to read from stdin. Redirect stdout to `/dev/null` if you only want the recording.
+Use a trusted model directory or [`@mini` or `@mini:/absolute/path` for verified offline discovery](build.md#offline-model-discovery). Use `-` to read from stdin. Redirect stdout to `/dev/null` if you only want the recording.
 
 ## Reading profiles
 

@@ -1,10 +1,13 @@
 #include "assets.hpp"
 #include <array>
-#include <cstdlib>
+#include <cerrno>
 #include <fstream>
 #include <memory>
+#include <pwd.h>
 #include <stdexcept>
 #include <string_view>
+#include <unistd.h>
+#include <vector>
 #ifdef __APPLE__
 #include <CommonCrypto/CommonDigest.h>
 #else
@@ -60,43 +63,60 @@ std::string sha256(const fs::path& file) {
     return result;
 }
 
-fs::path absolute_env(const char* name) {
-    const auto* value = std::getenv(name);
-    if (!value || !*value) return {};
-    fs::path path(value);
-    if (!path.is_absolute()) throw std::runtime_error(std::string(name) + " must be an absolute path");
-    return path;
+// Discovery must be independent of the embedding application's environment.
+fs::path account_home() {
+    struct passwd entry{};
+    struct passwd* result = nullptr;
+    std::vector<char> buffer(4096);
+    for (;;) {
+        const int status = getpwuid_r(geteuid(), &entry, buffer.data(), buffer.size(), &result);
+        if (status == ERANGE && buffer.size() < std::size_t{1024} * 1024) {
+            buffer.resize(buffer.size() * 2);
+            continue;
+        }
+        if (status != 0 || !result || !entry.pw_dir || !fs::path(entry.pw_dir).is_absolute())
+            throw std::runtime_error("Cannot determine account home; use @mini:/absolute/path");
+        return fs::canonical(entry.pw_dir);
+    }
+}
+
+struct ModelDirectory {
+    fs::path path;
+    bool verify;
+};
+
+ModelDirectory model_directory(const fs::path& requested) {
+    constexpr std::string_view prefix = "@mini:";
+    const std::string_view name = requested.native();
+    if (name == "@mini") return {mini_directory(), true};
+    if (!name.starts_with(prefix)) return {requested, false};
+    fs::path path(name.substr(prefix.size()));
+    if (!path.is_absolute()) throw std::runtime_error("Expected @mini:/absolute/path");
+    return {fs::weakly_canonical(path), true};
 }
 } // namespace
 
 fs::path mini_directory() {
-    if (auto dir = absolute_env("KITTEN_MODEL_DIR"); !dir.empty()) return dir;
-    auto cache = absolute_env("XDG_CACHE_HOME");
-    if (cache.empty()) {
-        auto home = absolute_env("HOME");
-        if (home.empty()) throw std::runtime_error("Set KITTEN_MODEL_DIR to the installed Mini directory");
 #ifdef __APPLE__
-        cache = home / "Library/Caches";
+    return account_home() / "Library/Caches/kittencpp/mini-en-v1";
 #else
-        cache = home / ".cache";
+    return account_home() / ".cache/kittencpp/mini-en-v1";
 #endif
-    }
-    return cache / "kittencpp/mini-en-v1";
 }
 
 fs::path resolve_model(const fs::path& requested) {
-    if (requested != "@mini") return requested;
-    auto dir = mini_directory();
+    auto [dir, verify] = model_directory(requested);
+    if (!verify) return dir;
     for (const auto& asset : mini) {
         const auto file = dir / asset.name;
-        if (!fs::is_regular_file(file) || sha256(file) != asset.digest)
-            throw std::runtime_error("Missing or corrupt Mini asset: " + file.string());
+        if (!fs::is_regular_file(file) || fs::canonical(file) != file || sha256(file) != asset.digest)
+            throw std::runtime_error("Missing, linked or corrupt Mini asset: " + file.string());
     }
     return dir;
 }
 
 void check_asset_output(const fs::path& requested, const fs::path& output) {
-    const auto dir = requested == "@mini" ? mini_directory() : requested;
+    const auto dir = model_directory(requested).path;
     for (const auto& asset : mini) {
         const auto file = dir / asset.name;
         if (fs::exists(file) && fs::equivalent(file, output))

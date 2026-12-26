@@ -31,20 +31,15 @@ Keep `build-check/model/`, the SDK archive in `build-check/`, and the uv and Con
 
 `./check.sh release` prepares a portable English Mini bundle in `build-check/model/`. Copy the directory, including `share/`, to a trusted location. The source checkpoint in `g2p/g2p_bart_en_us/` is only needed for rebuilding. You can leave it out of the copy.
 
-Use `@mini` as the model argument in the CLI, desktop reader, C++, C or Python. For example, from the repository root:
+Use `@mini` as the model argument in the CLI, desktop reader, C++, C or Python. This selects the effective user's account home from the operating system and looks in `Library/Caches/kittencpp/mini-en-v1` on macOS or `.cache/kittencpp/mini-en-v1` on Linux. Runtime discovery ignores `HOME`, `XDG_CACHE_HOME` and `KITTEN_MODEL_DIR`. The CMake setting `KITTEN_MODEL_DIR` controls staging and tests.
+
+For a bundle elsewhere, pass `@mini:/absolute/path` from a trusted application setting. For example, from the repository root:
 
 ```sh
-export KITTEN_MODEL_DIR="$PWD/build-check/model"
-./build-check/release/kittencpp @mini eleanor price.wav --sources 'Pay **$12.50** now.'
+./build-check/release/kittencpp "@mini:$PWD/build-check/model" eleanor price.wav --sources 'Pay **$12.50** now.'
 ```
 
-`@mini` selects the first configured location below. A missing or damaged bundle stops loading. There are no downloads or searches in the working directory.
-
-1. `KITTEN_MODEL_DIR` points directly to the bundle.
-2. Otherwise use `$XDG_CACHE_HOME/kittencpp/mini-en-v1`.
-3. Otherwise use `$HOME/Library/Caches/kittencpp/mini-en-v1` on macOS or `$HOME/.cache/kittencpp/mini-en-v1` on Linux.
-
-Set environment paths to absolute paths before starting the application. Empty values count as unset. The engine checks [the pinned SHA-256 hashes](../tools/mini-en-v1.sha256) of all 12 files once per engine, including the pronunciation model, grammar and notices. Keep the directory private and unchanged while in use. The checks detect corruption; they assume trusted storage. Reuse an engine across readings.
+Both forms check [the pinned SHA-256 hashes](../tools/mini-en-v1.sha256) of all 12 files once per engine, including the pronunciation model, grammar and notices. Missing, changed or symlinked assets stop loading. There are no downloads or searches in the working directory. Keep the directory private and unchanged while in use. Reuse an engine across readings.
 
 Explicit directory paths bypass discovery and checksum checks so applications can load trusted custom models. Use `./@mini` for a literal directory named `@mini`. Legacy directories without `share/kitten_text_processing/` use basic number readings. Copy `share/` from the standard build to enable price, time and measurement normalization in a compatible custom bundle. Native libraries, including ONNX Runtime, must still be installed separately.
 

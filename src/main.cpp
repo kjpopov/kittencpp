@@ -80,7 +80,8 @@ public:
 
 int main(int argc, char** argv) try {
     auto usage = [] {
-        std::cerr << "Usage: kittencpp MODEL_DIR|@mini VOICE OUTPUT.wav [--profile adaptive|interactive|narration] "
+        std::cerr << "Usage: kittencpp MODEL_DIR|@mini[:/absolute/path] VOICE OUTPUT.wav [--profile "
+                     "adaptive|interactive|narration] "
                      "[--no-g2p | --g2p-model FILE] [--application-dictionary FILE] [--dictionary FILE] [--pack "
                      "FILE]... [--sources] "
                      "('Text to speak.' | --file INPUT.md | -)\n";
