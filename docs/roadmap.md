@@ -40,7 +40,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 ## P1 · Language bindings and screen-reader integration
 
 - [x] Publish a [versioned C ABI](c-api.md) and shared library with opaque handles, status codes, complete recordings and original byte and sample ranges. Test ownership and reuse from C.
-- [ ] Add streaming callbacks, request cancellation, resume boundaries, reading profiles and voice enumeration. Document buffer lifetime and test cancellation with a blocked consumer.
+- [x] Add [streaming callbacks](c-api.md#stream-from-a-click), request cancellation, resume boundaries, reading profiles and voice enumeration. Document buffer lifetime and test cancellation with a blocked consumer.
 - [ ] Build a thin Python `ctypes` package with explicit cleanup, exceptions and tests for streaming, stopping and seeking.
 - [ ] Discover verified model assets and the English grammar offline, independently of the build tree and Conan cache. Share discovery with `models pull`.
 - [ ] Package Python wheels for macOS arm64 and Linux x86-64. Verify native runtime dependencies, licenses and third-party notices in clean environments.

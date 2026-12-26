@@ -1,6 +1,6 @@
 # Embed kittencpp in a C++23 app
 
-Link the `kitten` CMake target and include [`kitten.hpp`](../include/kitten.hpp). Pass the path to the [model directory](build.md) to `kitten::Engine`. Reuse an engine across requests, calling it from one thread at a time.
+Link the `kitten` CMake target and include [`kitten.hpp`](../include/kitten.hpp). Pass the path to the [model directory](build.md) to `kitten::Engine`. Reuse an engine across requests, calling it from one thread at a time. `engine.voice_names()` returns the sorted voice IDs from the loaded English archive. The reference stays valid for the engine lifetime.
 
 ## Try the interactive reader
 
