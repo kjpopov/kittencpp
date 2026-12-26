@@ -94,7 +94,7 @@ option(KITTEN_TEST_MINI_G2P "Check the pinned Mini English G2P predictions" OFF)
 if(BUILD_TESTING)
   if(KITTEN_STAGE_MINI)
     add_test(NAME offline_assets COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/assets.py"
-             $<TARGET_FILE:kittencpp> "${KITTEN_MODEL_DIR}")
+             $<TARGET_FILE:kittencpp> "${KITTEN_MODEL_DIR}" "${CMAKE_COMMAND}")
   endif()
   foreach(test IN ITEMS c_api c_stream)
     add_executable(${test}_test tests/${test}.c)

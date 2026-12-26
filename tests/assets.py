@@ -86,3 +86,36 @@ with tempfile.TemporaryDirectory() as folder:
         saved.replace(path)
     if output.read_bytes() != original:
         raise RuntimeError("A failed load replaced the recording")
+
+    # A damaged Conan package must leave the installed bundle intact.
+    grammar = root / "package/kitten_text_processing"
+    shutil.copytree(bundle / "share", grammar.parent)
+    notice = grammar.parent / "licenses/kitten_text_processing/NOTICE"
+    notice.write_bytes(b"damaged package")
+    installed = bundle / "share/licenses/kitten_text_processing/NOTICE"
+    before = installed.read_bytes()
+    stage = Path(__file__).resolve().parents[1] / "cmake/Mini.cmake"
+    script = root / "stage.cmake"
+    script.write_text(
+        'cmake_minimum_required(VERSION 3.20)\ninclude("${MINI_MODULE}")\n'
+    )
+    result = subprocess.run(
+        [
+            sys.argv[3],
+            f"-DMINI_MODULE={stage}",
+            "-DKITTEN_CONAN=ON",
+            "-DKITTEN_STAGE_MINI=ON",
+            f"-DKITTEN_MODEL_DIR={bundle}",
+            f"-DKittenTextProcessing_DATA_DIR={grammar}",
+            "-P",
+            script,
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0 or "Unexpected Mini asset checksum" not in result.stderr:
+        raise RuntimeError(f"Expected staging checksum failure: {result}")
+    if installed.read_bytes() != before:
+        raise RuntimeError("Failed staging replaced the installed notice")

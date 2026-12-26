@@ -45,7 +45,7 @@ Explicit directory paths bypass discovery and checksum checks so applications ca
 
 ## English grammar and licenses
 
-The standard build stages the [English grammar](usage.md#english-grammar) in `share/kitten_text_processing/en/` inside the model directory. Each engine loads its own grammar when it opens the model. Synthesis no longer reads the Conan cache. When configuring CMake directly with Conan, set `-DKITTEN_STAGE_MINI=ON` and `-DKITTEN_MODEL_DIR=/absolute/path/to/model` to stage the grammar and verify the pinned bundle. Use a dedicated directory: staging replaces the grammar and notices there.
+The standard build stages the [English grammar](usage.md#english-grammar) in `share/kitten_text_processing/en/` inside the model directory. Each engine loads its own grammar when it opens the model. Synthesis no longer reads the Conan cache. When configuring CMake directly with Conan, set `-DKITTEN_STAGE_MINI=ON` and `-DKITTEN_MODEL_DIR=/absolute/path/to/model` to stage the grammar and verify the pinned bundle. Use a dedicated directory. CMake checks all model and package inputs before replacing the grammar and notices there.
 
 The [local recipe](../recipes/kitten-text-processing/conanfile.py) verifies the [Kitten Text Processing 0.1.0 source](https://github.com/KittenML/kitten-text-processing/tree/1988d61ca82d51ad11cb4a541ac61e1f46677eb4) and uses the upstream exporter to check and unpack only the English grammar (about 6.5 MiB). The package includes `LICENSE`, `NOTICE` and `LICENSE-SACREMOSES` under `share/licenses/kitten_text_processing/`. Keep these files with redistributions to cover the Apache-2.0 code and NeMo-derived grammar and the MIT-licensed Sacremoses tables.
 
