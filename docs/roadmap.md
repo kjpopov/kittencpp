@@ -42,7 +42,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Publish a [versioned C ABI](c-api.md) and shared library with opaque handles, status codes, complete recordings and original byte and sample ranges. Test ownership and reuse from C.
 - [x] Add [streaming callbacks](c-api.md#stream-from-a-click), request cancellation, resume boundaries, reading profiles and voice enumeration. Document buffer lifetime and test cancellation with a blocked consumer.
 - [x] Build a thin [Python `ctypes` package](python.md) with explicit cleanup, exceptions and tests for streaming, stopping and seeking.
-- [ ] Discover verified model assets and the English grammar offline, independently of the build tree and Conan cache. Share discovery with `models pull`.
+- [x] Discover [verified model assets and the English grammar offline](build.md#offline-model-discovery), independently of the build tree and Conan cache.
 - [ ] Package Python wheels for macOS arm64 and Linux x86-64. Verify native runtime dependencies, licenses and third-party notices in clean environments.
 - [ ] In [screen-reader](https://github.com/kjpopov/screen-reader), add a selectable Kitten backend with a reusable engine, bounded playback queue and cancellation. Send original Markdown and stream PCM with word ranges.
 - [ ] Map UTF-8 byte offsets to browser text positions. Verify highlights, cache replay and click-to-seek during generation. Compare first audio latency, memory and listening quality before switching defaults and retiring estimated timings and the PyTorch aligner.
@@ -63,7 +63,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 Keep the existing positional CLI working as commands are added.
 
-- [ ] `models pull`: download pinned model revisions, verify checksums, cache assets and discover installed models. Support `--offline` and test missing or corrupted files.
+- [ ] `models pull`: download pinned model revisions, verify checksums and cache assets using the same manifest and location as `@mini`. Support `--offline` and test missing or corrupted files.
 - [ ] `voices list`: show available voices, language and metadata from installed packs.
 - [ ] `speak`: support `--input`, stdin, `--output` and `--timestamps`. Expose speed and inference thread count.
 - [ ] `play`: stream audio to the local output device as chunks arrive.

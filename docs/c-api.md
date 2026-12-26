@@ -108,7 +108,7 @@ int main(void) {
 
 ## Binding contract
 
-- Link the `kitten_c` CMake target or load the trusted library by absolute path: `build-check/release/libkitten_c.1.dylib` on macOS or `build-check/release/libkitten_c.so.1` on Linux. Keep the ONNX Runtime SDK and the [grammar cache](build.md#english-grammar-and-licenses) available. This build still depends on local asset paths.
+- Link the `kitten_c` CMake target or load the trusted library by absolute path: `build-check/release/libkitten_c.1.dylib` on macOS or `build-check/release/libkitten_c.so.1` on Linux. Keep ONNX Runtime available. Pass `"@mini"` to `kitten_engine_create` for [verified offline discovery](build.md#offline-model-discovery) or supply a trusted directory.
 - Check `kitten_abi_version()` before creating handles. ABI 1 freezes existing function signatures, status values and the layouts of `kitten_word` and `kitten_stream_options`. Library 1.1 adds streaming, request handles and voice discovery. Additions can introduce new symbols. Check for those symbols before using optional features. Incompatible changes require a new ABI number and shared library major version.
 - Map `kitten_status` to a signed 32-bit integer. Zero means success. Creation and synthesis return a null output handle on failure. `kitten_status_message` returns static text; no C++ exceptions or exception messages cross the boundary.
 - Pass valid buffers, lengths and writable output pointers. The model directory and voice are NUL-terminated. Use a [lowercase voice name](usage.md) and speed from 0.5 through 2.0. Pass the exact UTF-8 document byte count, excluding any terminator (1 byte to 1 MiB, no embedded NUL). Input buffers may be released when the call returns.

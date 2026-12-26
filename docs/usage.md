@@ -8,7 +8,7 @@ After [building kittencpp](build.md), run these examples from the repository roo
 ./build-check/release/kittencpp build-check/model iris notes.wav - < notes.md > notes.tsv
 ```
 
-Use `-` to read from stdin. Redirect stdout to `/dev/null` if you only want the recording.
+Use a trusted model directory or [`@mini` for verified offline discovery](build.md#offline-model-discovery). Use `-` to read from stdin. Redirect stdout to `/dev/null` if you only want the recording.
 
 ## Reading profiles
 
@@ -113,7 +113,7 @@ Markdown character references are decoded once. `&#65;` reads as “A” and `ca
 
 ## English grammar
 
-The default Conan build reads prices prefixed with `$`, `£` or `€`, 12-hour times with `am`/`pm` or `AM`/`PM`, and measurements in `kg`.
+With the bundled grammar, the default Conan build reads prices prefixed with `$`, `£` or `€`, 12-hour times with `am`/`pm` or `AM`/`PM`, and measurements in `kg`.
 
 ```markdown
 Pay **$12.50** at [5:45 pm](https://example.org) for 3.5 kg.
