@@ -27,10 +27,30 @@ Json dictionary(const std::filesystem::path& path) {
     return data;
 }
 
+bool valid_voice(std::string_view name) {
+    return !name.empty() && name.size() <= 64 && name.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == name.npos;
+}
+
+std::vector<std::string> list_voices(zip_t* archive) {
+    std::vector<std::string> names;
+    const auto count = zip_get_num_entries(archive, 0);
+    if (count < 0) throw runtime_error("Cannot list voices");
+    for (zip_int64_t i = 0; i < count; ++i) {
+        const char* entry = zip_get_name(archive, static_cast<zip_uint64_t>(i), 0);
+        if (!entry) throw runtime_error("Cannot read voice name");
+        std::string_view name(entry);
+        if (!name.ends_with(".npy")) continue;
+        name.remove_suffix(4);
+        if (valid_voice(name)) names.emplace_back(name);
+    }
+    std::ranges::sort(names);
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+
 Voice read_style(zip_t* archive, std::string_view name, size_t tokens) {
     static_assert(std::endian::native == std::endian::little && sizeof(float) == 4);
-    if (name.empty() || name.size() > 64 || name.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != name.npos)
-        throw runtime_error("Expected a lowercase English voice name");
+    if (!valid_voice(name)) throw runtime_error("Expected a lowercase English voice name");
     const auto entry = std::string(name) + ".npy";
     zip_stat_t stat{};
     // Kitten 2 Mini English NPZ contains C-order float32 matrices in NPY v1.
@@ -74,6 +94,7 @@ struct Engine::Impl {
     Json lexicon, vocab;
     Overrides overrides;
     Archive voices;
+    std::vector<std::string> voice_ids;
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "kitten"};
     Ort::Session session{nullptr};
     G2p g2p;
@@ -83,6 +104,7 @@ struct Engine::Impl {
           overrides(load_overrides(dictionaries, lexicon.get(), vocab.get())),
           voices(zip_open((dir / "voices_en.npz").c_str(), ZIP_RDONLY, nullptr), zip_discard) {
         if (!voices) throw runtime_error("Cannot open voices_en.npz");
+        voice_ids = list_voices(voices.get());
         g2p = load_g2p(env, dir, dictionaries.g2p_model);
         Ort::SessionOptions options;
         options.SetIntraOpNumThreads(4);
@@ -97,6 +119,7 @@ Engine Engine::with_dictionaries(const std::filesystem::path& dir, const Diction
     return Engine(std::make_unique<Impl>(dir, dictionaries));
 }
 Engine::~Engine() = default;
+const std::vector<std::string>& Engine::voice_names() const noexcept { return impl->voice_ids; }
 
 Speech Engine::speak(std::string_view text, std::string_view voice, float speed, ReadingProfile profile,
                      std::stop_token stop, ResumeFrom resume) {
