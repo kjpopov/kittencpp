@@ -101,6 +101,8 @@ if(BUILD_TESTING)
     add_test(NAME python_api COMMAND Python3::Interpreter -I -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/python_api.py"
              $<TARGET_FILE:kitten_c> "${KITTEN_MODEL_DIR}")
     set_tests_properties(python_api PROPERTIES TIMEOUT 120)
+  elseif(NOT KITTEN_SANITIZE)
+    message(WARNING "Skipping python_api: Python 3.10+ is required for the bindings, found ${Python3_VERSION}.")
   endif()
   add_executable(kitten_test tests/smoke.cpp)
   target_link_libraries(kitten_test PRIVATE kitten)
