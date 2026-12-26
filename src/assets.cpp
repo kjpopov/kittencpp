@@ -88,9 +88,8 @@ struct ModelDirectory {
 ModelDirectory model_directory(const fs::path& requested) {
     constexpr std::string_view prefix = "@mini:";
     const std::string_view name = requested.native();
-    if (name == "@mini") return {mini_directory(), true};
-    if (!name.starts_with(prefix)) return {requested, false};
-    fs::path path(name.substr(prefix.size()));
+    if (name != "@mini" && !name.starts_with(prefix)) return {requested, false};
+    const fs::path path = name == "@mini" ? mini_directory() : fs::path(name.substr(prefix.size()));
     if (!path.is_absolute()) throw std::runtime_error("Expected @mini:/absolute/path");
     return {fs::weakly_canonical(path), true};
 }

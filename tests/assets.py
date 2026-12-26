@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as folder:
     # account already has a bundle, avoid touching it during this test.
     home = Path(pwd.getpwuid(os.geteuid()).pw_dir).resolve()
     cache = home / ("Library/Caches" if sys.platform == "darwin" else ".cache")
-    default = cache / "kittencpp/mini-en-v1"
+    default = (cache / "kittencpp/mini-en-v1").resolve()
     if not default.exists():
         run("@mini", error=str(default))
         env.pop("KITTEN_MODEL_DIR")
@@ -63,6 +63,11 @@ with tempfile.TemporaryDirectory() as folder:
         raise RuntimeError("Moving the bundle changed timings")
     env["KITTEN_MODEL_DIR"] = str(bundle)
     run(f"@mini:{root / 'missing'}", error="kitten_tts_2_mini.onnx")
+    # Resolve a linked cache before checking paths inside the bundle.
+    linked = root / "linked cache"
+    linked.symlink_to(bundle.parent, target_is_directory=True)
+    if run(f"@mini:{linked / bundle.name}") != reference:
+        raise RuntimeError("Linked cache changed timings")
     original = output.read_bytes()
     # Even a byte-identical file outside the requested directory is disallowed.
     link = bundle / "vocab.json"
