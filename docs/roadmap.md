@@ -37,6 +37,16 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] [Resume from a UTF-8 byte offset](embedding.md#resume-at-a-selection) with configurable word, sentence or paragraph boundaries. Preserve Markdown context and treat a click inside `$12.50` as a selection of the whole amount.
 - [x] Test click-to-seek and synchronized highlighting in a [reader example](embedding.md#try-the-interactive-reader) using the engine's source ranges. Let the application buffer playback, replay cached audio and prioritize synthesis at the new position.
 
+## P1 · Language bindings and screen-reader integration
+
+- [x] Publish a [versioned C ABI](c-api.md) and shared library with opaque handles, status codes, complete recordings and original byte and sample ranges. Test ownership and reuse from C.
+- [ ] Add streaming callbacks, request cancellation, resume boundaries, reading profiles and voice enumeration. Document buffer lifetime and test cancellation with a blocked consumer.
+- [ ] Build a thin Python `ctypes` package with explicit cleanup, exceptions and tests for streaming, stopping and seeking.
+- [ ] Discover verified model assets and the English grammar offline, independently of the build tree and Conan cache. Share discovery with `models pull`.
+- [ ] Package Python wheels for macOS arm64 and Linux x86-64. Verify native runtime dependencies, licenses and third-party notices in clean environments.
+- [ ] In [screen-reader](https://github.com/kjpopov/screen-reader), add a selectable Kitten backend with a reusable engine, bounded playback queue and cancellation. Send original Markdown and stream PCM with word ranges.
+- [ ] Map UTF-8 byte offsets to browser text positions. Verify highlights, cache replay and click-to-seek during generation. Compare first audio latency, memory and listening quality before switching defaults and retiring estimated timings and the PyTorch aligner.
+
 ## P1 · English pronunciation
 
 - [x] Document a [versioned dictionary format](usage.md#pronunciation-dictionaries) for respellings and validated phonemes. Report invalid entries with line numbers and preserve one source range per override.
@@ -81,7 +91,8 @@ Keep WAV and TSV. Derive every export from half-open UTF-8 byte ranges in the or
 ## P2 · Integrations and releases
 
 - [ ] Separate language-specific normalization and pronunciation from inference. Load and test additional Kitten language packs independently.
-- [ ] Provide a C API for language bindings, including streaming callbacks, ownership and error handling.
+- [ ] Wrap the C ABI for Rust and Swift with automatic handle cleanup.
+- [ ] Provide JavaScript/TypeScript bindings and prototype a talking OpenCode plugin with local playback and a stop control.
 - [ ] Verify Linux, Windows and macOS packages. Publish installation instructions and release binaries.
 - [x] Choose a project license: MIT or Apache-2.0, at your option.
 - [ ] Include both license texts and document third-party notices before the first release.

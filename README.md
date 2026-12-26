@@ -27,7 +27,7 @@ Open `hello.wav` in your audio player. To hear Danny read a document and save th
 
 ## Guides
 
-[Voices and word timings](docs/usage.md) · [Build and offline setup](docs/build.md) · [C++ library](docs/embedding.md) · [Contributing](docs/CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
+[Voices and word timings](docs/usage.md) · [Build and offline setup](docs/build.md) · [C++ library](docs/embedding.md) · [C API](docs/c-api.md) · [Contributing](docs/CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
 
 ## License
 

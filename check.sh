@@ -59,7 +59,7 @@ assets() {
 lint() {
     uvx --from shellcheck-py==0.12.0.1 shellcheck check.sh
     uvx --from actionlint-py==1.7.12.25 actionlint
-    uvx clang-format@23.1.8 --dry-run --Werror include/*.hpp src/*.hpp src/*.cpp tests/*.cpp examples/reader/*.cpp examples/reader/*.hpp
+    uvx clang-format@23.1.8 --dry-run --Werror include/*.h include/*.hpp src/*.hpp src/*.cpp tests/*.c tests/*.cpp examples/reader/*.cpp examples/reader/*.hpp
     fetch "https://github.com/google/osv-scanner/releases/download/v2.8.1/$scanner" "$work/$scanner" "$scanner_hash"
     chmod +x "$work/$scanner"
     "$work/$scanner" scan source -L conan.lock
@@ -109,9 +109,11 @@ coverage() {
         profdata=$(command -v "llvm-profdata-${version%%.*}" || command -v llvm-profdata)
     fi
     "$profdata" merge -sparse "$dir"/*.profraw -o "$dir/merged.profdata"
-    # All three executables link the same instrumented library. Only report our sources.
+    # Include the C wrapper as well as the statically linked C++ engine.
+    local shared="$dir/libkitten_c.so"
+    if [[ $(uname -s) == Darwin ]]; then shared="$dir/libkitten_c.dylib"; fi
     local args=("$dir/kittencpp" -object "$dir/kitten_test" -object "$dir/frontend_test"
-                -instr-profile="$dir/merged.profdata" -sources "$PWD/src" "$PWD/include")
+                -object "$shared" -instr-profile="$dir/merged.profdata" -sources "$PWD/src" "$PWD/include")
     "$cov" report "${args[@]}"
     "$cov" export -format=lcov "${args[@]}" > "$dir/lcov.info"
     grep -q '^DA:' "$dir/lcov.info"
@@ -119,7 +121,7 @@ coverage() {
 
 case "${1:-all}" in
     all) lint; assets; configure; test_build release OFF
-        uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.cpp examples/reader/playback.cpp
+        uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.c tests/*.cpp examples/reader/playback.cpp
         test_build sanitize ON
         coverage ;;
     release) assets; configure; test_build release OFF ;;
