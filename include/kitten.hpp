@@ -60,6 +60,8 @@ public:
     explicit Engine(const std::filesystem::path& model_dir, const std::filesystem::path& dictionary = {});
     static Engine with_dictionaries(const std::filesystem::path& model_dir, const Dictionaries& dictionaries);
     ~Engine();
+    // Sorted voice IDs from the installed English pack. Valid for the engine lifetime.
+    const std::vector<std::string>& voice_names() const noexcept;
     // Both calls throw Cancelled on observing a stop request. Wait for the call
     // to finish before reusing the engine or releasing callback state.
     Speech speak(std::string_view text, std::string_view voice = "eleanor", float speed = 1.f,
