@@ -2,6 +2,7 @@
 
 import copy
 import ctypes
+import subprocess
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +13,8 @@ from threading import Event
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python" / "src"))
 from kittencpp import Cancelled, Engine, KittenError, Request
 
-LIB = ctypes.CDLL(sys.argv.pop(1))
+LIB_PATH = sys.argv.pop(1)
+LIB = ctypes.CDLL(LIB_PATH)
 MODEL = Path(sys.argv.pop(1))
 VOICE = "eleanor"
 TEXT = (
@@ -83,7 +85,7 @@ class Bindings(unittest.TestCase):
             )
         self.engine.stream(doc, VOICE, self.fail, resume_byte=len(doc.encode()))
 
-    def test_stop(self):
+    def _stop_with_blocked_consumer(self):
         entered, wake = Event(), Event()
         request = Request()
         retained = []
@@ -152,6 +154,24 @@ class Bindings(unittest.TestCase):
         for text, voice in [("", VOICE), ("Hi\0there", VOICE), ("Hi", "eleanor\0more")]:
             with self.assertRaises(ValueError):
                 self.engine.speak(text, voice)
+
+
+class Cancellation(unittest.TestCase):
+    def test_stop(self):
+        # Executor shutdown waits even after Future.result times out. Bound the
+        # whole scenario, including native calls and worker teardown.
+        subprocess.run(
+            [
+                sys.executable,
+                "-IB",
+                __file__,
+                LIB_PATH,
+                MODEL,
+                "Bindings._stop_with_blocked_consumer",
+            ],
+            timeout=65,
+            check=True,
+        )
 
 
 if __name__ == "__main__":
