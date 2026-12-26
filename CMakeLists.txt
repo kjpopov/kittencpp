@@ -95,6 +95,13 @@ if(BUILD_TESTING)
   endforeach()
   target_link_libraries(c_stream_test PRIVATE Threads::Threads)
   set_tests_properties(c_stream PROPERTIES TIMEOUT 90)
+  # An uninstrumented Python interpreter cannot host the ASan library. The
+  # native C tests above still exercise the ABI under the sanitizers.
+  if(Python3_VERSION VERSION_GREATER_EQUAL 3.10 AND NOT KITTEN_SANITIZE)
+    add_test(NAME python_api COMMAND Python3::Interpreter -I -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/python_api.py"
+             $<TARGET_FILE:kitten_c> "${KITTEN_MODEL_DIR}")
+    set_tests_properties(python_api PROPERTIES TIMEOUT 120)
+  endif()
   add_executable(kitten_test tests/smoke.cpp)
   target_link_libraries(kitten_test PRIVATE kitten)
   add_test(NAME english COMMAND kitten_test "${KITTEN_MODEL_DIR}")

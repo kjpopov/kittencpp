@@ -1,0 +1,10 @@
+[build-system]
+requires = ["uv_build==0.13.5"]
+build-backend = "uv_build"
+
+[project]
+name = "kittencpp"
+version = "0.1.0"
+description = "Python bindings for the kittencpp C library (installed separately)"
+requires-python = ">=3.10"
+license = "MIT OR Apache-2.0"
