@@ -133,6 +133,10 @@ class Bindings(unittest.TestCase):
         self.assertIs(caught.exception, failure)
         self.assertEqual(self.engine.speak("Hi", VOICE).words[0].text, "Hi")
 
+    def test_source_install_requires_library(self):
+        with self.assertRaisesRegex(KittenError, "platform wheel.*library="):
+            Engine(MODEL)
+
     def test_input_errors(self):
         with self.assertRaises(TypeError):
             Engine(MODEL, library="libkitten_c")

@@ -1,10 +1,16 @@
 [build-system]
-requires = ["uv_build==0.13.5"]
-build-backend = "uv_build"
+requires = ["scikit-build-core==1.2.1"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "kittencpp"
 version = "0.1.0"
-description = "Python bindings for the kittencpp C library (installed separately)"
+description = "Local speech synthesis with synchronized Markdown word timings"
 requires-python = ">=3.10"
 license = "MIT OR Apache-2.0"
+
+[tool.scikit-build]
+cmake.version = ">=3.20"
+# The release script stages a separate project with the native libraries.
+wheel.cmake = false
+wheel.py-api = "py3"

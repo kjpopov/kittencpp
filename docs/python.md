@@ -1,31 +1,29 @@
 # Read Markdown from Python
 
-The `kittencpp` package uses Python 3.10+ and the standard library. Speech runs in [libkitten_c](c-api.md) 1.1 or later with ABI 1. The Python package currently ships separately from the native library, its dependencies and the model.
+Use Python 3.10+ with the standard library. The platform wheel includes `libkitten_c` and ONNX Runtime. The [verified Mini model](build.md#offline-model-discovery) stays separate so you can reuse it across virtual environments and upgrades.
 
-## Try a local build
+## Install a platform wheel
 
-From a trusted checkout, follow the [build prerequisites](build.md#prerequisites), then run:
+Use a wheel from a trusted build for Apple Silicon (macOS 14+) or Linux x86-64 (glibc 2.39+, such as Ubuntu 24.04). The Linux wheel also bundles OpenSSL libcrypto. For a local build, follow the [prerequisites](build.md#prerequisites) and run `./check.sh wheel` from the repository root. This prepares `build-check/model/` and saves the tested wheel in `build-check/dist/`.
+
+Install one matching wheel offline. If you already have the wheel and model, you only need these installation steps, with the paths adjusted for your copies:
 
 ```sh
-./check.sh release
 uv venv --python 3.12 build-check/venv
-uv pip install --python build-check/venv/bin/python ./python
+uv pip install --offline --no-deps --python build-check/venv/bin/python build-check/dist/kittencpp-*.whl
 ```
 
-Run this example with `build-check/venv/bin/python` from the same repository root. In an application, load your verified library from an absolute, trusted installation path. Keep paths under application control. The bindings accept an already loaded `ctypes.CDLL` and never search for libraries or download assets.
+Run the example with `build-check/venv/bin/python` from the repository root:
 
 ```python
-import ctypes
-import sys
 from pathlib import Path
 
 from kittencpp import Engine
 
-build = Path('build-check').resolve(strict=True)
-name = 'libkitten_c.1.dylib' if sys.platform == 'darwin' else 'libkitten_c.so.1'
-lib = ctypes.CDLL(str((build / 'release' / name).resolve(strict=True)))
+bundle = Path('build-check/model').resolve(strict=True)
+model = f'@mini:{bundle}'
 text = '🍏 Café. Pay **$12.50** now.'
-with Engine(build / 'model', library=lib) as engine:
+with Engine(model) as engine:
     print(engine.voices)
     recording = engine.speak(text, 'eleanor')
     print(len(recording.samples) / engine.sample_rate, 'seconds')
@@ -33,13 +31,13 @@ with Engine(build / 'model', library=lib) as engine:
         print(word.text, word.begin_byte, word.end_byte, word.source)
 ```
 
-For [verified offline discovery](build.md#offline-model-discovery), use `Engine("@mini", library=lib)` for the account cache or `Engine(f"@mini:{build.resolve()}/model", library=lib)` for a specific bundle. The native engine performs the checks. Explicit paths support your own trusted assets.
+`Engine('@mini')` selects the account cache. Both selectors verify the bundle offline. Explicit directory paths support trusted custom assets. Keep paths under application control.
 
 Each `Speech` owns a read-only `memoryview` of mono float32 samples in native byte order (24 kHz) and a tuple of `Word` objects. Both remain valid after the callback returns or the engine closes. `begin_byte` and `end_byte` index the original **UTF-8 bytes**. Use `text.encode()[word.begin_byte:word.end_byte].decode()` to recover the source. All ranges exclude their end.
 
 ## Stream from a selection
 
-Continue with the same `build`, `lib` and `text`. A click inside the price resumes at the whole amount with the English grammar. Pass the entire document so earlier Markdown and pronunciation cues stay available.
+Continue with the same `model` and `text`. A click inside the price resumes at the whole amount with the English grammar. Pass the entire document so earlier Markdown and pronunciation cues stay available.
 
 ```python
 from kittencpp import Request
@@ -52,7 +50,7 @@ def receive(chunk):
         print(word.text, start, end)
 
 stop = Request()
-with Engine(build / 'model', library=lib) as engine:
+with Engine(model) as engine:
     engine.stream(text, 'eleanor', receive, request=stop, profile='interactive',
                   resume_byte=text.encode().index(b'50'), boundary='word')
 ```
@@ -63,5 +61,23 @@ with Engine(build / 'model', library=lib) as engine:
 - To seek, cancel the old request, wake any callback waiting on a full queue, drop old playback data and wait for the worker to finish. Start another stream with a fresh request. The wrapper releases native request and recording handles automatically.
 - Reuse an engine serially. `close()` is idempotent; concurrent calls, reentry, closing a busy engine or synthesis after closing raise `RuntimeError`. Prefer a `with` block and join workers before leaving it.
 - Invalid values raise `ValueError`, native allocation failures raise `MemoryError`, and library compatibility, model and synthesis failures raise `KittenError`. Catch `Cancelled` before its parent `KittenError`. Callback exceptions stop delivery and propagate back to the caller. A failed stream may already have delivered audio.
+
+## Supply your own library
+
+For a source checkout, `./check.sh release` builds the library and `uv pip install ./python` installs the Python bindings alone. Pass a trusted [libkitten_c](c-api.md) 1.1 or later with ABI 1 by absolute path. `library=` also overrides the platform wheel's bundled library.
+
+```python
+import ctypes
+import sys
+from pathlib import Path
+
+from kittencpp import Engine
+
+build = Path('build-check').resolve(strict=True)
+name = 'libkitten_c.1.dylib' if sys.platform == 'darwin' else 'libkitten_c.so.1'
+lib = ctypes.CDLL(str((build / 'release' / name).resolve(strict=True)))
+with Engine(f'@mini:{build}/model', library=lib) as engine:
+    print(engine.voices)
+```
 
 Run `ctest --test-dir build-check/release -R python_api --output-on-failure` to test the bindings when CMake found Python 3.10+. The release and coverage builds use the real shared library. The sanitizer build exercises the same ABI through native C tests because the host Python interpreter lacks the sanitizer runtime.

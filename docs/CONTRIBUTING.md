@@ -48,9 +48,10 @@ Replay A and B as needed. Choose A, B, **No preference** or **Unsure**, or skip 
 
 The full checks require Clang and matching `llvm-cov` and `llvm-profdata` tools. Apple supplies these with the command line tools. On Ubuntu 24.04 install `clang llvm` and run `CC=clang CXX=clang++ ./check.sh` from a clean build directory.
 
-`./check.sh` runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, a build with AddressSanitizer and UndefinedBehaviorSanitizer, and an LLVM coverage build. Each build runs the English voice, grammar, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
+`./check.sh` runs ShellCheck, actionlint, clang-format, OSV Scanner on `conan.lock`, a strict release build, clang-tidy including Clang Static Analyzer, a build with AddressSanitizer and UndefinedBehaviorSanitizer, an LLVM coverage build and a [Python platform wheel](python.md). Each build runs the English voice, grammar, Markdown and CLI tests. LeakSanitizer runs on Linux. Sanitizer instrumentation covers project code; the SDK is prebuilt.
 
 - Format C++ with `uvx clang-format@23.1.8 -i include/*.hpp src/*.hpp src/*.cpp tests/*.cpp`.
+- Run `./check.sh wheel` to stage the model and build just the wheel. This uses a managed Python 3.12 interpreter. Build on Apple Silicon or Ubuntu 24.04 x86-64. The script installs the wheel offline in a fresh environment and checks its dependencies, notices, synthesis and resume. Linux Clang and the optional macOS workflow retain tested wheels as artifacts for seven days.
 - Run `./check.sh coverage` for just the coverage build and tests. The summary and `build-check/coverage/lcov.info` cover `src/` and `include/`. Local runs never upload coverage.
 
 ## GitHub Actions
