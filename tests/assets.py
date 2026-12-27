@@ -43,15 +43,21 @@ with tempfile.TemporaryDirectory() as folder:
 
     # An inherited environment must never redirect the default cache. If the
     # account already has a bundle, avoid touching it during this test.
-    home = Path(pwd.getpwuid(os.geteuid()).pw_dir).resolve()
-    cache = home / ("Library/Caches" if sys.platform == "darwin" else ".cache")
-    default = (cache / "kittencpp/mini-en-v1").resolve()
-    if not default.exists():
-        run("@mini", error=str(default))
-        env.pop("KITTEN_MODEL_DIR")
-        run("@mini", error=str(default))
-        env.pop("XDG_CACHE_HOME")
-        run("@mini", error=str(default))
+    try:
+        home = Path(pwd.getpwuid(os.geteuid()).pw_dir)
+    except KeyError:
+        home = None
+    if home is None or not home.is_absolute() or not home.is_dir():
+        run("@mini", error="@mini:/absolute/path")
+    else:
+        cache = home / ("Library/Caches" if sys.platform == "darwin" else ".cache")
+        default = (cache / "kittencpp/mini-en-v1").resolve()
+        if not default.exists():
+            run("@mini", error=str(default))
+            env.pop("KITTEN_MODEL_DIR")
+            run("@mini", error=str(default))
+            env.pop("XDG_CACHE_HOME")
+            run("@mini", error=str(default))
 
     run("@mini:relative", error="absolute")
     run("@mini:", error="absolute")

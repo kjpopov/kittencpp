@@ -6,6 +6,7 @@
 #include <pwd.h>
 #include <stdexcept>
 #include <string_view>
+#include <system_error>
 #include <unistd.h>
 #include <vector>
 #ifdef __APPLE__
@@ -76,7 +77,11 @@ fs::path account_home() {
         }
         if (status != 0 || !result || !entry.pw_dir || !fs::path(entry.pw_dir).is_absolute())
             throw std::runtime_error("Cannot determine account home; use @mini:/absolute/path");
-        return fs::canonical(entry.pw_dir);
+        std::error_code error;
+        auto home = fs::canonical(entry.pw_dir, error);
+        if (error || !fs::is_directory(home, error))
+            throw std::runtime_error("Cannot access account home; use @mini:/absolute/path");
+        return home;
     }
 }
 
