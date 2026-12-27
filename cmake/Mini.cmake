@@ -24,6 +24,15 @@ foreach(line IN LISTS assets)
   list(APPEND seen "${name}")
   string(APPEND entries "    {\"${name}\", \"${digest}\"},\n")
   if(KITTEN_STAGE_MINI)
+    # The engine allows a linked bundle root, but no links below it. Check
+    # destinations before writing, including broken links in a partial bundle.
+    set(relative "${name}")
+    while(NOT relative STREQUAL "")
+      if(IS_SYMLINK "${KITTEN_MODEL_DIR}/${relative}")
+        message(FATAL_ERROR "Linked Mini asset: ${KITTEN_MODEL_DIR}/${relative}")
+      endif()
+      get_filename_component(relative "${relative}" DIRECTORY)
+    endwhile()
     # Validate every input before staging anything into an existing bundle.
     if(name MATCHES "^share/(.+)$")
       set(source "${KittenTextProcessing_DATA_DIR}/../${CMAKE_MATCH_1}")

@@ -104,23 +104,47 @@ with tempfile.TemporaryDirectory() as folder:
     script.write_text(
         'cmake_minimum_required(VERSION 3.20)\ninclude("${MINI_MODULE}")\n'
     )
-    result = subprocess.run(
-        [
-            sys.argv[3],
-            f"-DMINI_MODULE={stage}",
-            "-DKITTEN_CONAN=ON",
-            "-DKITTEN_STAGE_MINI=ON",
-            f"-DKITTEN_MODEL_DIR={bundle}",
-            f"-DKittenTextProcessing_DATA_DIR={grammar}",
-            "-P",
-            script,
-        ],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode == 0 or "Unexpected Mini asset checksum" not in result.stderr:
-        raise RuntimeError(f"Expected staging checksum failure: {result}")
+
+    def configure(directory, error=None):
+        result = subprocess.run(
+            [
+                sys.argv[3],
+                f"-DMINI_MODULE={stage}",
+                "-DKITTEN_CONAN=ON",
+                "-DKITTEN_STAGE_MINI=ON",
+                f"-DKITTEN_MODEL_DIR={directory}",
+                f"-DKittenTextProcessing_DATA_DIR={grammar}",
+                "-P",
+                script,
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if error is None:
+            result.check_returncode()
+        elif result.returncode == 0 or error not in result.stderr:
+            raise RuntimeError(f"Expected staging error {error}: {result}")
+
+    configure(bundle, "Unexpected Mini asset checksum")
     if installed.read_bytes() != before:
         raise RuntimeError("Failed staging replaced the installed notice")
+
+    # A linked package source is copied. A link in the bundle would survive staging.
+    notice.unlink()
+    source = root / "source notice"
+    source.write_bytes(before)
+    notice.symlink_to(source)
+    installed.unlink()
+    configure(linked / bundle.name)
+    if installed.is_symlink() or run() != reference:
+        raise RuntimeError("Staged bundle cannot be used directly")
+    for name in ("vocab.json", "g2p", "share/licenses"):
+        path = bundle / name
+        saved = path.rename(root / "saved")
+        path.symlink_to(saved, target_is_directory=saved.is_dir())
+        run(error=name)
+        configure(bundle, "Linked Mini asset")
+        path.unlink()
+        saved.replace(path)
