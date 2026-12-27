@@ -168,3 +168,19 @@ with tempfile.TemporaryDirectory() as folder:
     configure(bundle)
     if run() != reference:
         raise RuntimeError("Restaging after a directory collision changed timings")
+
+    # A blocked parent of a later notice must leave the installed grammar intact.
+    licenses = bundle / "share/licenses"
+    licenses.rename(root / "saved licenses")
+    licenses.write_bytes(b"blocked")
+    earlier.write_bytes(b"previous metadata")
+    configure(bundle, "Mini asset parent is not a directory")
+    if (
+        earlier.read_bytes() != b"previous metadata"
+        or licenses.read_bytes() != b"blocked"
+    ):
+        raise RuntimeError("Staging modified files before rejecting a blocked parent")
+    licenses.unlink()
+    configure(bundle)
+    if run() != reference:
+        raise RuntimeError("Restaging after a blocked parent changed timings")
