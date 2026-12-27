@@ -39,7 +39,7 @@ For a bundle elsewhere, pass `@mini:/absolute/path` from a trusted application s
 ./build-check/release/kittencpp "@mini:$PWD/build-check/model" eleanor price.wav --sources 'Pay **$12.50** now.'
 ```
 
-Both forms check [the pinned SHA-256 hashes](../tools/mini-en-v1.sha256) of all 12 files once per engine, including the pronunciation model, grammar and notices. The cache directory can be a symlink. Staging rejects links in asset paths below the bundle root before copying any files. Missing, changed or symlinked files inside the bundle stop loading. There are no downloads or searches in the working directory. Keep the directory private and unchanged while in use. Reuse an engine across readings.
+Both forms check [the pinned SHA-256 hashes](../tools/mini-en-v1.sha256) of all 12 files once per engine, including the pronunciation model, grammar and notices. The cache directory can be a symlink. Before copying any files, staging rejects symlinks below the bundle root and directories where an asset file belongs. Missing, changed or symlinked files inside the bundle stop loading. There are no downloads or searches in the working directory. Keep the directory private and unchanged while in use. Reuse an engine across readings.
 
 Explicit directory paths bypass discovery and checksum checks so applications can load trusted custom models. Use `./@mini` for a literal directory named `@mini`. Legacy directories without `share/kitten_text_processing/` use basic number readings. Copy `share/` from the standard build to enable price, time and measurement normalization in a compatible custom bundle. Native libraries, including ONNX Runtime, must still be installed separately.
 

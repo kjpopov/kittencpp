@@ -148,3 +148,17 @@ with tempfile.TemporaryDirectory() as folder:
         configure(bundle, "Linked Mini asset")
         path.unlink()
         saved.replace(path)
+
+    # configure_file treats an existing directory as a container for its input.
+    # A collision on the last file must fail before an earlier file is copied.
+    earlier = bundle / "share/kitten_text_processing/en/metadata.json"
+    earlier.unlink()
+    installed.unlink()
+    installed.mkdir()
+    configure(bundle, "Mini asset path is a directory")
+    if earlier.exists() or any(installed.iterdir()):
+        raise RuntimeError("Staging wrote files before rejecting a directory collision")
+    installed.rmdir()
+    configure(bundle)
+    if run() != reference:
+        raise RuntimeError("Restaging after a directory collision changed timings")

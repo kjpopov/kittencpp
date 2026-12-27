@@ -33,6 +33,10 @@ foreach(line IN LISTS assets)
       endif()
       get_filename_component(relative "${relative}" DIRECTORY)
     endwhile()
+    # configure_file would copy into an existing directory instead of replacing it.
+    if(IS_DIRECTORY "${KITTEN_MODEL_DIR}/${name}")
+      message(FATAL_ERROR "Mini asset path is a directory: ${KITTEN_MODEL_DIR}/${name}")
+    endif()
     # Validate every input before staging anything into an existing bundle.
     if(name MATCHES "^share/(.+)$")
       set(source "${KittenTextProcessing_DATA_DIR}/../${CMAKE_MATCH_1}")
