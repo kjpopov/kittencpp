@@ -41,7 +41,13 @@ For a bundle elsewhere, pass `@mini:/absolute/path` from a trusted application s
 
 Both forms check [the pinned SHA-256 hashes](../tools/mini-en-v1.sha256) of all 12 files once per engine, including the pronunciation model, grammar and notices. The cache directory can be a symlink. Before copying any files, staging rejects symlinks below the bundle root, directories in place of asset files, and files that block required directories. Missing, changed or symlinked files inside the bundle stop loading. There are no downloads or searches in the working directory. Keep the directory private and unchanged while in use. Reuse an engine across readings.
 
-Explicit directory paths bypass discovery and checksum checks so applications can load trusted custom models. Use `./@mini` for a literal directory named `@mini`. Legacy directories without `share/kitten_text_processing/` use basic number readings. Copy `share/` from the standard build to enable price, time and measurement normalization in a compatible custom bundle. Native libraries, including ONNX Runtime, must still be installed separately.
+Explicit directory paths bypass discovery and checksum checks so applications can load trusted custom models. Use `./@mini` for a literal directory named `@mini`. Legacy directories without `share/kitten_text_processing/` use basic number readings. Copy `share/` from the standard build to enable price, time and measurement normalization in a compatible custom bundle. The [Python platform wheels](python.md) include the native libraries. Other consumers must install them separately.
+
+## Wheel licenses and notices
+
+The project is available under [MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE). Each platform wheel declares both license texts and the bundled components' notices in `License-File` metadata. Keep the installed `kittencpp-*.dist-info/licenses/` directory with redistributions.
+
+The `third-party/` subdirectories cover ONNX Runtime and its dependencies, MD4C, json-c, libzip, zlib, Kitten Text Processing (including NeMo and Sacremoses), CPython's HTML entity data, and OpenSSL on Linux. The model bundle has [separate terms](https://huggingface.co/KittenML/kitten-tts-2-mini) and includes its own English grammar notices.
 
 ## English grammar and licenses
 

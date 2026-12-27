@@ -5,6 +5,14 @@ cd "$(dirname "$0")"
 work="$PWD/build-check"
 offline=0
 mkdir -p "$work"
+# Invalidate previous outputs even if lint, downloads or compilation fail.
+case "${1:-all}" in
+    all|wheel)
+        if [[ -L "$work/dist" ]]; then echo 'Expected a local dist directory' >&2; exit 1; fi
+        mkdir -p "$work/dist"
+        rm -f "$work/dist/"kittencpp-*.whl
+        ;;
+esac
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64)
         sdk=onnxruntime-osx-arm64-1.32.0
@@ -68,6 +76,8 @@ lint() {
 }
 
 configure() {
+    local deps="${1:-$work/deps}"
+    if (( $# )); then shift; fi
     local conan=(uvx conan@2.36.0)
     local install=(--build=missing)
     if [[ $offline == 1 ]]; then
@@ -77,8 +87,51 @@ configure() {
     "${conan[@]}" profile detect --name "$work/profile" --force
     "${conan[@]}" export recipes/kitten-text-processing --no-remote
     "${conan[@]}" install . -pr:a "$work/profile" -s:a compiler.cppstd=23 --lockfile=conan.lock \
-        "${install[@]}" -of "$work/deps"
+        "${install[@]}" -of "$deps" "$@"
 }
+
+wheel() (
+    python3 -I tests/wheel_output.py
+    local dir="$work/wheel" stage venv python
+    mkdir -p "$dir"
+    # Keep staging on the output filesystem for atomic publication.
+    stage=$(mktemp -d "$work/dist/.stage.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    venv="$stage/venv"
+    uv venv --managed-python --python 3.12 "$venv"
+    python="$venv/bin/python"
+    if [[ $(uname -s) == Darwin ]]; then
+        export MACOSX_DEPLOYMENT_TARGET=14.0
+        configure "$dir/deps" -s:h os.version=14.0
+    else
+        configure "$dir/deps"
+    fi
+    cmake -S . -B "$dir/build" -UKittenTextProcessing_DIR -DCMAKE_BUILD_TYPE=Release \
+        -DKITTEN_CONAN=ON -DKITTEN_STAGE_MINI=ON -DKITTEN_WHEEL=ON -DBUILD_TESTING=OFF \
+        -DCMAKE_TOOLCHAIN_FILE="$dir/deps/conan_toolchain.cmake" -DPython3_EXECUTABLE="$python" \
+        -DORT_ROOT="$work/$sdk" -DKITTEN_MODEL_DIR="$work/model"
+    cmake --build "$dir/build" --target kitten_c --parallel 4
+    cmake --install "$dir/build" --prefix "$stage/project"
+    uv build --no-config --wheel --python "$python" -Cwheel.platlib=true \
+        --out-dir "$stage/dist" "$stage/project"
+    local dist="$stage/dist"
+    if [[ $(uname -s) == Linux ]]; then
+        dist="$stage/repaired"
+        AUDITWHEEL_LD_LIBRARY_PATH="$work/$sdk/lib" uvx --from auditwheel==6.8.2 --with patchelf==0.19.3.0 \
+            auditwheel repair --plat manylinux_2_39_x86_64 --only-plat -w "$dist" "$stage/dist/"*.whl
+    fi
+    local wheels=("$dist/"kittencpp-*.whl)
+    if [[ ${#wheels[@]} != 1 || ! -f "${wheels[0]}" ]]; then
+        echo 'Expected one kittencpp wheel' >&2
+        exit 1
+    fi
+    local file="${wheels[0]}"
+    uv pip install --offline --no-deps --python "$python" "$file"
+    unset LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH
+    "$python" -I tests/wheel.py "$work/model" "$file"
+    mv "$file" "$work/dist/"
+    printf 'Verified wheel: %s\n' "$work/dist/${file##*/}"
+)
 
 test_build() {
     local dir="$work/$1" sanitize=$2 coverage=${3:-OFF}
@@ -125,9 +178,10 @@ case "${1:-all}" in
     all) lint; assets; configure; test_build release OFF
         uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.c tests/*.cpp examples/reader/playback.cpp
         test_build sanitize ON
-        coverage ;;
+        coverage; wheel ;;
+    wheel) assets; wheel ;;
     release) assets; configure; test_build release OFF ;;
     coverage) assets; configure; coverage ;;
     offline) offline=1; assets; configure; test_build release OFF ;;
-    *) echo 'Usage: ./check.sh [all|release|coverage|offline]' >&2; exit 2 ;;
+    *) echo 'Usage: ./check.sh [all|release|coverage|offline|wheel]' >&2; exit 2 ;;
 esac

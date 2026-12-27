@@ -1,11 +1,13 @@
-"""Local speech synthesis with a caller-supplied libkitten_c."""
+"""Local speech synthesis with libkitten_c."""
 
 import ctypes as c
+import sys
 import weakref
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from os import PathLike, fspath
+from pathlib import Path
 from threading import Lock
 
 from ._native import API, Cancelled, Handle, KittenError, Options, Receive, Size, WordView
@@ -113,11 +115,22 @@ def _inputs(text: str, voice: str, speed: float):
     return data, len(data), _encode(voice), speed
 
 
+def _bundled_library() -> c.CDLL:
+    name = "libkitten_c.dylib" if sys.platform == "darwin" else "libkitten_c.so"
+    path = Path(__file__).resolve().with_name(name)
+    if not path.is_file() or path.is_symlink():
+        raise KittenError("Install a kittencpp platform wheel or supply library=ctypes.CDLL(...)")
+    try:
+        return c.CDLL(str(path))
+    except OSError as exc:
+        raise KittenError(f"Cannot load bundled {name}: {exc}") from exc
+
+
 class Engine:
     """Reusable engine for one call at a time. Use as a context manager or call close()."""
 
-    def __init__(self, model_dir: str | PathLike[str], *, library: c.CDLL):
-        api = self._api = API(library)
+    def __init__(self, model_dir: str | PathLike[str], *, library: c.CDLL | None = None):
+        api = self._api = API(_bundled_library() if library is None else library)
         self._lock = Lock()
         self._handle = Handle()
         self._release = weakref.finalize(self, api.destroy, self._handle)

@@ -43,7 +43,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Add [streaming callbacks](c-api.md#stream-from-a-click), request cancellation, resume boundaries, reading profiles and voice enumeration. Document buffer lifetime and test cancellation with a blocked consumer.
 - [x] Build a thin [Python `ctypes` package](python.md) with explicit cleanup, exceptions and tests for streaming, stopping and seeking.
 - [x] Discover [verified model assets and the English grammar offline](build.md#offline-model-discovery), independently of the build tree and Conan cache.
-- [ ] Package Python wheels for macOS arm64 and Linux x86-64. Verify native runtime dependencies, licenses and third-party notices in clean environments.
+- [x] Package [Python wheels](python.md) for macOS arm64 and Linux x86-64. Verify native runtime dependencies, licenses and third-party notices in clean environments.
 - [ ] In [screen-reader](https://github.com/kjpopov/screen-reader), add a selectable Kitten backend with a reusable engine, bounded playback queue and cancellation. Send original Markdown and stream PCM with word ranges.
 - [ ] Map UTF-8 byte offsets to browser text positions. Verify highlights, cache replay and click-to-seek during generation. Compare first audio latency, memory and listening quality before switching defaults and retiring estimated timings and the PyTorch aligner.
 
@@ -95,7 +95,7 @@ Keep WAV and TSV. Derive every export from half-open UTF-8 byte ranges in the or
 - [ ] Provide JavaScript/TypeScript bindings and prototype a talking OpenCode plugin with local playback and a stop control.
 - [ ] Verify Linux, Windows and macOS packages. Publish installation instructions and release binaries.
 - [x] Choose a project license: MIT or Apache-2.0, at your option.
-- [ ] Include both license texts and document third-party notices before the first release.
+- [x] Include both license texts and [document third-party notices](build.md#wheel-licenses-and-notices) before the first release.
 
 ## P3 · Desktop reader
 
