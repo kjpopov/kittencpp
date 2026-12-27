@@ -4,13 +4,14 @@ Use Python 3.10+ with the standard library. The platform wheel includes `libkitt
 
 ## Install a platform wheel
 
-Use a wheel from a trusted build for Apple Silicon (macOS 14+) or Linux x86-64 (glibc 2.39+, such as Ubuntu 24.04). The Linux wheel also bundles OpenSSL libcrypto. For a local build, follow the [prerequisites](build.md#prerequisites) and run `./check.sh wheel` from the repository root. This prepares `build-check/model/` and saves the tested wheel in `build-check/dist/`.
+Use a wheel from a trusted build for Apple Silicon (macOS 14+) or Linux x86-64 (glibc 2.39+, such as Ubuntu 24.04). The Linux wheel also bundles OpenSSL libcrypto. For a local build, follow the [prerequisites](build.md#prerequisites) and run `./check.sh wheel` from the repository root. This prepares `build-check/model/` and prints the exact path of the verified wheel. `./check.sh wheel` and the full check clear previous `kittencpp-*.whl` outputs in `build-check/dist/` before they start. Keep any wheels you want to archive elsewhere.
 
-Install one matching wheel offline. If you already have the wheel and model, you only need these installation steps, with the paths adjusted for your copies:
+After a successful build, set `wheel` to the printed path, or use the exact path of a trusted wheel you already have. For example, on Apple Silicon:
 
 ```sh
+wheel=build-check/dist/kittencpp-0.1.0-py3-none-macosx_14_0_arm64.whl
 uv venv --python 3.12 build-check/venv
-uv pip install --offline --no-deps --python build-check/venv/bin/python build-check/dist/kittencpp-*.whl
+uv pip install --offline --no-deps --python build-check/venv/bin/python "$wheel"
 ```
 
 Run the example with `build-check/venv/bin/python` from the repository root:
@@ -34,6 +35,16 @@ with Engine(model) as engine:
 `Engine('@mini')` selects the account cache. Both selectors verify the bundle offline. Explicit directory paths support trusted custom assets. Keep paths under application control.
 
 Each `Speech` owns a read-only `memoryview` of mono float32 samples in native byte order (24 kHz) and a tuple of `Word` objects. Both remain valid after the callback returns or the engine closes. `begin_byte` and `end_byte` index the original **UTF-8 bytes**. Use `text.encode()[word.begin_byte:word.end_byte].decode()` to recover the source. All ranges exclude their end.
+
+## Refresh a Linux installation
+
+System OpenSSL updates leave the wheel’s bundled `libcrypto` unchanged. When a [rebuilt Linux wheel](CONTRIBUTING.md#refresh-bundled-openssl-on-linux) is available, stop the reader and set `wheel` to the exact path of the patched build. Reinstall it in each environment, even if its version is unchanged:
+
+```sh
+uv pip install --offline --no-deps --no-cache --reinstall --python build-check/venv/bin/python "$wheel"
+```
+
+Restart the reader to load the updated library. You can reuse the model directory.
 
 ## Stream from a selection
 

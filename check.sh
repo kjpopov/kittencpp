@@ -5,6 +5,14 @@ cd "$(dirname "$0")"
 work="$PWD/build-check"
 offline=0
 mkdir -p "$work"
+# Invalidate previous outputs even if lint, downloads or compilation fail.
+case "${1:-all}" in
+    all|wheel)
+        if [[ -L "$work/dist" ]]; then echo 'Expected a local dist directory' >&2; exit 1; fi
+        mkdir -p "$work/dist"
+        rm -f "$work/dist/"kittencpp-*.whl
+        ;;
+esac
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64)
         sdk=onnxruntime-osx-arm64-1.32.0
@@ -83,9 +91,11 @@ configure() {
 }
 
 wheel() (
+    python3 -I tests/wheel_output.py
     local dir="$work/wheel" stage venv python
     mkdir -p "$dir"
-    stage=$(mktemp -d "$dir/stage.XXXXXXXX")
+    # Keep staging on the output filesystem for atomic publication.
+    stage=$(mktemp -d "$work/dist/.stage.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
     venv="$stage/venv"
     uv venv --managed-python --python 3.12 "$venv"
@@ -110,11 +120,17 @@ wheel() (
         AUDITWHEEL_LD_LIBRARY_PATH="$work/$sdk/lib" uvx --from auditwheel==6.8.2 --with patchelf==0.19.3.0 \
             auditwheel repair --plat manylinux_2_39_x86_64 --only-plat -w "$dist" "$stage/dist/"*.whl
     fi
-    uv pip install --offline --no-deps --python "$python" "$dist/"*.whl
+    local wheels=("$dist/"kittencpp-*.whl)
+    if [[ ${#wheels[@]} != 1 || ! -f "${wheels[0]}" ]]; then
+        echo 'Expected one kittencpp wheel' >&2
+        exit 1
+    fi
+    local file="${wheels[0]}"
+    uv pip install --offline --no-deps --python "$python" "$file"
     unset LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH
-    "$python" -I tests/wheel.py "$work/model" "$dist/"*.whl
-    mkdir -p "$work/dist"
-    cp "$dist/"*.whl "$work/dist/"
+    "$python" -I tests/wheel.py "$work/model" "$file"
+    mv "$file" "$work/dist/"
+    printf 'Verified wheel: %s\n' "$work/dist/${file##*/}"
 )
 
 test_build() {
