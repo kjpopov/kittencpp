@@ -4,7 +4,9 @@ Use Python 3.10+ with the standard library. The platform wheel includes `libkitt
 
 ## Install a platform wheel
 
-Use a wheel from a trusted build for Apple Silicon (macOS 14+) or Linux x86-64 (glibc 2.39+, such as Ubuntu 24.04). The Linux wheel also bundles OpenSSL libcrypto. For a local build, follow the [prerequisites](build.md#prerequisites) and run `./check.sh wheel` from the repository root. This prepares `build-check/model/` and prints the exact path of the verified wheel. `./check.sh wheel` and the full check clear previous `kittencpp-*.whl` outputs in `build-check/dist/` before they start. Keep any wheels you want to archive elsewhere.
+Use a wheel from a trusted build for Apple Silicon (macOS 14+) or Linux x86-64 (glibc 2.39+, such as Ubuntu 24.04). The Linux wheel also bundles OpenSSL libcrypto. For a local build, follow the [prerequisites](build.md#prerequisites) and run `./check.sh wheel` from the repository root. This prepares `build-check/model/` and prints the exact path of the verified wheel.
+
+Run only one wheel build at a time per checkout. Both `./check.sh wheel` and `./check.sh` clear previous `kittencpp-*.whl` files from `build-check/dist/` when they start. Before starting another build, finish installing the verified wheel or copy it outside `build-check/` for later use.
 
 After a successful build, set `wheel` to the printed path, or use the exact path of a trusted wheel you already have. For example, on Apple Silicon:
 
@@ -13,6 +15,8 @@ wheel=build-check/dist/kittencpp-0.1.0-py3-none-macosx_14_0_arm64.whl
 uv venv --python 3.12 build-check/venv
 uv pip install --offline --no-deps --python build-check/venv/bin/python "$wheel"
 ```
+
+The example uses the model prepared by the local build. If you keep the verified Mini bundle elsewhere, replace `build-check/model` with the directory containing `vocab.json` and `share/`, for example `/opt/models/mini-en-v1`.
 
 Run the example with `build-check/venv/bin/python` from the repository root:
 
