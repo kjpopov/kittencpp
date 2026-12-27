@@ -10,7 +10,7 @@
 #include <md4c.h>
 #include <span>
 #include <stdexcept>
-#ifdef KITTEN_GRAMMAR_DIR
+#ifdef KITTEN_GRAMMAR
 #include <kitten_text_processing/normalizer.hpp>
 #include <regex>
 #endif
@@ -265,7 +265,7 @@ struct Unit {
     std::string key{};
 };
 
-#ifdef KITTEN_GRAMMAR_DIR
+#ifdef KITTEN_GRAMMAR
 // The grammar returns text without alignment. Feed it one bounded expression at
 // a time so all expanded words share a source range and stay in the same chunk.
 string_view expression(string_view text, size_t pos) {
@@ -294,8 +294,7 @@ string_view expression(string_view text, size_t pos) {
     return rest.substr(0, length);
 }
 
-std::string normalize(std::string phrase) {
-    static const kitten_text_processing::Normalizer grammar(KITTEN_GRAMMAR_DIR);
+std::string normalize(const kitten_text_processing::Normalizer& grammar, std::string phrase) {
     if (auto space = phrase.find("\u00a0"); space != phrase.npos) phrase.replace(space, 2, 1, ' ');
     const auto separator = phrase.find(' ');
     if (digit(phrase.front()) || separator == phrase.npos) return grammar.normalize_text(phrase);
@@ -315,8 +314,8 @@ std::string normalize(std::string phrase) {
     return grammar.normalize_text(value) + phrase.substr(separator) + unit;
 }
 
-std::string expand(json_object* lexicon, string_view phrase) {
-    const auto spoken = normalize(std::string(phrase));
+std::string expand(json_object* lexicon, const Grammar& grammar, string_view phrase) {
+    const auto spoken = grammar(phrase);
     std::string result;
     string_view rest(spoken);
     while (!rest.empty()) {
@@ -335,8 +334,9 @@ std::string expand(json_object* lexicon, string_view phrase) {
 #endif
 
 template <class Emit>
-void scan(string_view text, std::span<const Slice> remaining, json_object* lexicon, const std::stop_token& stop,
-          Emit emit, const Overrides& overrides = {}, const std::function<void()>& code_boundary = {}) {
+void scan(string_view text, std::span<const Slice> remaining, json_object* lexicon,
+          [[maybe_unused]] const Grammar& grammar, const std::stop_token& stop, Emit emit,
+          const Overrides& overrides = {}, const std::function<void()>& code_boundary = {}) {
     std::string word, spelling;
     size_t begin = 0, end = 0;
     bool literal = false;
@@ -375,10 +375,10 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 i = s.find_first_of(" \t\n<>\"", i);
                 continue;
             }
-#ifdef KITTEN_GRAMMAR_DIR
-            if (!run.literal) {
+#ifdef KITTEN_GRAMMAR
+            if (grammar && !run.literal) {
                 if (auto phrase = expression(s, i); !phrase.empty()) {
-                    if (auto phones = expand(lexicon, phrase); !phones.empty()) {
+                    if (auto phones = expand(lexicon, grammar, phrase); !phones.empty()) {
                         if (!finish_word()) return;
                         i += phrase.size();
                         if (!emit(Unit{run.start(start), run.end(i), std::move(phones)})) return;
@@ -465,13 +465,13 @@ std::span<const Slice> skip_blocks(std::span<const Slice> slices, size_t byte) {
 
 // Search with the same scanner that emits highlights. Remember only offsets,
 // even when a single sentence spans the entire document.
-size_t resume_offset(string_view text, std::span<const Slice> slices, json_object* lexicon, const std::stop_token& stop,
-                     ResumeFrom resume) {
+size_t resume_offset(string_view text, std::span<const Slice> slices, json_object* lexicon, const Grammar& grammar,
+                     const std::stop_token& stop, ResumeFrom resume) {
     if (resume.boundary == ResumeBoundary::word || slices.empty() || slices.front().begin >= resume.byte)
         return resume.byte;
     size_t start = 0, previous = 0;
     size_t result = text.size();
-    scan(text, slices, lexicon, stop, [&](const Unit& unit) {
+    scan(text, slices, lexicon, grammar, stop, [&](const Unit& unit) {
         if (unit.punctuation) {
             if (unit.paragraph_end ||
                 (resume.boundary == ResumeBoundary::sentence && ".!?"sv.find(unit.punctuation) != string_view::npos))
@@ -646,16 +646,28 @@ size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budg
 }
 } // namespace
 
-void encode(string_view text, json_object* lexicon, json_object* vocab, const std::function<void(Tokens&)>& emit,
-            ReadingProfile profile, const std::stop_token& stop, ResumeFrom resume, const Overrides& overrides,
-            const G2p& g2p) {
+Grammar load_grammar([[maybe_unused]] const std::filesystem::path& dir) {
+#ifdef KITTEN_GRAMMAR
+    const auto data = dir / "share/kitten_text_processing";
+    if (std::filesystem::exists(data)) {
+        return [english = kitten_text_processing::Normalizer(data)](string_view phrase) {
+            return normalize(english, std::string(phrase));
+        };
+    }
+#endif
+    return {}; // Legacy explicit model directories have only basic number readings.
+}
+
+void encode(string_view text, json_object* lexicon, json_object* vocab, const Grammar& grammar,
+            const std::function<void(Tokens&)>& emit, ReadingProfile profile, const std::stop_token& stop,
+            ResumeFrom resume, const Overrides& overrides, const G2p& g2p) {
     if (text.size() > max_input_bytes) throw std::runtime_error("Input exceeds 1 MiB");
     if (text.empty() || text.find('\0') != text.npos)
         throw std::runtime_error("Expected nonempty text without NUL bytes");
     if (resume.byte > text.size()) throw std::out_of_range("Resume byte exceeds document length");
     const Markdown md(text, stop);
     const auto slices = skip_blocks(md.slices, resume.byte);
-    const auto offset = resume_offset(text, slices, lexicon, stop, resume);
+    const auto offset = resume_offset(text, slices, lexicon, grammar, stop, resume);
     if (offset == text.size()) {
         check_stop(stop);
         return;
@@ -705,7 +717,7 @@ void encode(string_view text, json_object* lexicon, json_object* vocab, const st
     };
     Context context;
     scan(
-        text, slices, lexicon, stop,
+        text, slices, lexicon, grammar, stop,
         [&](Unit unit) {
             context.push(std::move(unit), append);
             return true;

@@ -1,4 +1,4 @@
-#include "frontend.hpp"
+#include "assets.hpp"
 #include "kitten.hpp"
 #include <chrono>
 #include <cmath>
@@ -80,7 +80,8 @@ public:
 
 int main(int argc, char** argv) try {
     auto usage = [] {
-        std::cerr << "Usage: kittencpp MODEL_DIR VOICE OUTPUT.wav [--profile adaptive|interactive|narration] "
+        std::cerr << "Usage: kittencpp MODEL_DIR|@mini[:/absolute/path] VOICE OUTPUT.wav [--profile "
+                     "adaptive|interactive|narration] "
                      "[--no-g2p | --g2p-model FILE] [--application-dictionary FILE] [--dictionary FILE] [--pack "
                      "FILE]... [--sources] "
                      "('Text to speak.' | --file INPUT.md | -)\n";
@@ -161,7 +162,7 @@ int main(int argc, char** argv) try {
             if (!path.empty() && std::filesystem::exists(path) && std::filesystem::equivalent(argv[3], path))
                 throw std::runtime_error("Choose a different WAV path from the pronunciation file");
         };
-        check_path(std::filesystem::path(argv[1]) / kitten::default_g2p);
+        kitten::check_asset_output(argv[1], argv[3]);
         if (dictionaries.g2p_model) check_path(*dictionaries.g2p_model);
         check_path(dictionaries.application);
         check_path(dictionaries.user);

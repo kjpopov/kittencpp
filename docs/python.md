@@ -33,6 +33,8 @@ with Engine(build / 'model', library=lib) as engine:
         print(word.text, word.begin_byte, word.end_byte, word.source)
 ```
 
+For [verified offline discovery](build.md#offline-model-discovery), use `Engine("@mini", library=lib)` for the account cache or `Engine(f"@mini:{build.resolve()}/model", library=lib)` for a specific bundle. The native engine performs the checks. Explicit paths support your own trusted assets.
+
 Each `Speech` owns a read-only `memoryview` of mono float32 samples in native byte order (24 kHz) and a tuple of `Word` objects. Both remain valid after the callback returns or the engine closes. `begin_byte` and `end_byte` index the original **UTF-8 bytes**. Use `text.encode()[word.begin_byte:word.end_byte].decode()` to recover the source. All ranges exclude their end.
 
 ## Stream from a selection

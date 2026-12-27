@@ -1,4 +1,5 @@
 #include "kitten.hpp"
+#include "assets.hpp"
 #include "frontend.hpp"
 #include <json-c/json.h>
 #include <onnxruntime_cxx_api.h>
@@ -98,12 +99,14 @@ struct Engine::Impl {
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "kitten"};
     Ort::Session session{nullptr};
     G2p g2p;
+    Grammar grammar;
 
     Impl(const std::filesystem::path& dir, const Dictionaries& dictionaries)
         : lexicon(dictionary(dir / "g2p/cmu_misaki_us.json")), vocab(dictionary(dir / "vocab.json")),
           overrides(load_overrides(dictionaries, lexicon.get(), vocab.get())),
           voices(zip_open((dir / "voices_en.npz").c_str(), ZIP_RDONLY, nullptr), zip_discard) {
         if (!voices) throw runtime_error("Cannot open voices_en.npz");
+        grammar = load_grammar(dir);
         voice_ids = list_voices(voices.get());
         g2p = load_g2p(env, dir, dictionaries.g2p_model);
         Ort::SessionOptions options;
@@ -113,10 +116,10 @@ struct Engine::Impl {
 };
 
 Engine::Engine(const std::filesystem::path& dir, const std::filesystem::path& path)
-    : Engine(std::make_unique<Impl>(dir, Dictionaries{{}, path, {}})) {}
+    : Engine(std::make_unique<Impl>(resolve_model(dir), Dictionaries{{}, path, {}})) {}
 Engine::Engine(std::unique_ptr<Impl> implementation) : impl(std::move(implementation)) {}
 Engine Engine::with_dictionaries(const std::filesystem::path& dir, const Dictionaries& dictionaries) {
-    return Engine(std::make_unique<Impl>(dir, dictionaries));
+    return Engine(std::make_unique<Impl>(resolve_model(dir), dictionaries));
 }
 Engine::~Engine() = default;
 const std::vector<std::string>& Engine::voice_names() const noexcept { return impl->voice_ids; }
@@ -145,7 +148,7 @@ void Engine::stream(std::string_view text, std::string_view voice, float speed,
     if (!(speed >= 0.5f && speed <= 2.f)) throw runtime_error("Speed must be between 0.5 and 2");
     bool first = true;
     encode(
-        text, impl->lexicon.get(), impl->vocab.get(),
+        text, impl->lexicon.get(), impl->vocab.get(), impl->grammar,
         [&](Tokens& tokens) {
             check_stop(stop);
             auto speech = impl->render(tokens, text, voice, speed, first, stop);

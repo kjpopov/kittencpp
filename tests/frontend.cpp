@@ -15,9 +15,10 @@ int main(int argc, char** argv) try {
         return obj;
     };
     auto lexicon = load("g2p/cmu_misaki_us.json"), vocab = load("vocab.json");
+    const auto grammar = kitten::load_grammar(argv[1]);
     auto tokens = [&](std::string_view text) {
         std::vector<int64_t> ids;
-        kitten::encode(text, lexicon.get(), vocab.get(),
+        kitten::encode(text, lexicon.get(), vocab.get(), grammar,
                        [&](const kitten::Tokens& chunk) { ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end()); });
         return ids;
     };
@@ -29,7 +30,7 @@ int main(int argc, char** argv) try {
         for (size_t offset : {size_t{0}, begin + 1}) {
             bool found = false;
             kitten::encode(
-                text, lexicon.get(), vocab.get(),
+                text, lexicon.get(), vocab.get(), grammar,
                 [&](const kitten::Tokens& chunk) {
                     for (const auto& span : chunk.spans) {
                         if (span.begin_byte != begin) continue;
@@ -116,7 +117,7 @@ int main(int argc, char** argv) try {
         const auto passage = prefix + "I read a chapter every morning while we wait for the children to wake up.";
         size_t chunk_number = 0, target = 0;
         kitten::encode(
-            passage, lexicon.get(), vocab.get(),
+            passage, lexicon.get(), vocab.get(), grammar,
             [&](const kitten::Tokens& chunk) {
                 ++chunk_number;
                 for (const auto& span : chunk.spans) {
@@ -134,7 +135,7 @@ int main(int argc, char** argv) try {
     std::vector<std::string> attempts, sources;
     const std::string probe = "Django. Pri**yanka**' Jupyter CLI englishonly zxq.";
     kitten::encode(
-        probe, lexicon.get(), vocab.get(),
+        probe, lexicon.get(), vocab.get(), grammar,
         [&](const kitten::Tokens& chunk) {
             for (const auto& span : chunk.spans) sources.push_back(span.source);
         },
@@ -154,7 +155,7 @@ int main(int argc, char** argv) try {
     for (int i = 0; i < 40; ++i) repeated += "A**PI** ";
     size_t seen = 0, chunks = 0;
     kitten::encode(
-        repeated, lexicon.get(), vocab.get(),
+        repeated, lexicon.get(), vocab.get(), grammar,
         [&](const kitten::Tokens& chunk) {
             ++chunks;
             for (const auto& span : chunk.spans) {
@@ -169,7 +170,7 @@ int main(int argc, char** argv) try {
     if (seen != 40 || chunks < 2) throw std::runtime_error("Lost a dictionary entry at a chunk boundary");
     std::vector<int64_t> numbers;
     kitten::encode(
-        "one 1", lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) { numbers = chunk.ids; },
+        "one 1", lexicon.get(), vocab.get(), grammar, [&](const kitten::Tokens& chunk) { numbers = chunk.ids; },
         kitten::ReadingProfile::adaptive, {}, {}, overrides);
     if (numbers != tokens("two one")) throw std::runtime_error("An override changed a generated number");
     if (tokens("englishonly") != tokens("English only") || tokens("65%") != tokens("sixty five percent") ||
@@ -222,7 +223,7 @@ int main(int argc, char** argv) try {
     constexpr std::string_view amount = "$**999,999,999.99**";
     const auto prices = std::string(amount) + " " + std::string(amount) + " " + std::string(amount);
     size_t price_chunks = 0, prices_seen = 0;
-    kitten::encode(prices, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
+    kitten::encode(prices, lexicon.get(), vocab.get(), grammar, [&](const kitten::Tokens& chunk) {
         ++price_chunks;
         for (const auto& span : chunk.spans) {
             const auto begin = prices_seen++ * (amount.size() + 1);
@@ -234,7 +235,7 @@ int main(int argc, char** argv) try {
 #endif
     const auto boundary = std::string(31, 'w') + "&fjlig;ord";
     std::vector<std::string_view> ranges;
-    kitten::encode(boundary, lexicon.get(), vocab.get(), [&](const kitten::Tokens& chunk) {
+    kitten::encode(boundary, lexicon.get(), vocab.get(), grammar, [&](const kitten::Tokens& chunk) {
         for (const auto& span : chunk.spans)
             ranges.push_back(std::string_view(boundary).substr(span.begin_byte, span.end_byte - span.begin_byte));
     });
@@ -253,7 +254,7 @@ int main(int argc, char** argv) try {
         std::vector<int64_t> ids;
         size_t begin = input.size();
         kitten::encode(
-            input, lexicon.get(), vocab.get(),
+            input, lexicon.get(), vocab.get(), grammar,
             [&](const kitten::Tokens& chunk) {
                 if (ids.empty()) begin = chunk.spans.front().begin_byte;
                 ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end());
@@ -291,7 +292,7 @@ int main(int argc, char** argv) try {
         std::vector<size_t> sizes;
         size_t cursor = 0;
         kitten::encode(
-            input, lexicon.get(), vocab.get(),
+            input, lexicon.get(), vocab.get(), grammar,
             [&](const kitten::Tokens& chunk) {
                 if (chunk.ids.size() > 512 || chunk.spans.empty()) throw std::runtime_error("Invalid chunk");
                 sizes.push_back(chunk.spans.size());
@@ -345,7 +346,7 @@ int main(int argc, char** argv) try {
     // Exercise the hard limit with a synthetic pronunciation, punctuation and both end tokens.
     json_object_object_add(lexicon.get(), "longest", json_object_new_string(std::string(508, 'a').c_str()));
     std::vector<size_t> lengths;
-    kitten::encode("Go. Longest! Go.", lexicon.get(), vocab.get(),
+    kitten::encode("Go. Longest! Go.", lexicon.get(), vocab.get(), grammar,
                    [&](const kitten::Tokens& chunk) { lengths.push_back(chunk.ids.size()); });
     if (lengths.size() != 3 || lengths[1] != 512) throw std::runtime_error("Incorrect token limit accounting");
 } catch (const std::exception& error) {
