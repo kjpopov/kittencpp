@@ -67,6 +67,12 @@ jobs:
           path: ${{ steps.build.outputs.wheel }}
           if-no-files-found: error
           retention-days: 7
+      - name: Test the offline read-along player in headless Chrome
+        if: matrix.cc == 'clang'
+        timeout-minutes: 3
+        run: >-
+          uv run --isolated --no-project --python 3.12 --with playwright==1.66.1
+          python -I tests/read_along_browser.py build-check/read-along/index.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.cc == 'clang'
         with:

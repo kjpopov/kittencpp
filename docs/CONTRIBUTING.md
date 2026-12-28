@@ -54,6 +54,17 @@ The full checks require Clang and matching `llvm-cov` and `llvm-profdata` tools.
 - Run `./check.sh wheel` to stage the model and build just the wheel. This uses a managed Python 3.12 interpreter. Build on Apple Silicon or Ubuntu 24.04 x86-64. The script installs the wheel offline in a fresh environment and checks its dependencies, notices, synthesis and resume. Each successful build prints its own wheel path. Linux Clang and the optional macOS workflow upload that exact file and retain it for seven days.
 - Run `./check.sh coverage` for just the coverage build and tests. The summary and `build-check/coverage/lcov.info` cover `src/` and `include/`. Local runs never upload coverage.
 
+### Test the read-along player
+
+After `./check.sh` generates the page, run the browser check on your trusted local build. The test runs the page's JavaScript with network access disabled in the browser context. It checks every word range while paused, then plays the recordings to test live highlighting, keyboard navigation, seeking across chunks and switching voices.
+
+```sh
+uv run --isolated --no-project --python 3.12 --with playwright==1.66.1 \
+  python -I tests/read_along_browser.py build-check/read-along/index.html
+```
+
+Linux Clang CI runs this check with the runner's installed Chrome before uploading the page or staging it for GitHub Pages. The browser check is optional locally. It uses installed Chrome by default; append `msedge` to use Microsoft Edge.
+
 ## GitHub Actions
 
 After pushing, check the Linux Clang and GCC builds, Linux leak detection and CodeQL results for C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
