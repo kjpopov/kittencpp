@@ -1,12 +1,16 @@
 # Read along with three voices
 
-Sign in to GitHub, open a [successful main CI run](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) and download **read-along** under **Artifacts**. Extract the ZIP and open `index.html` in a browser with JavaScript enabled. The page contains all three recordings and works offline. GitHub keeps each artifact for 14 days.
+[Open the player](https://kjpopov.github.io/kittencpp/) or [view the benchmark report](https://kjpopov.github.io/kittencpp/benchmark.json). No account is required. Each recording includes the word timings from the same synthesis run.
 
 - **Eleanor · At the café.** Select `$12.50`, `3.5 kg` or `5:45 pm`. Each spoken phrase maps to one range in the original Markdown.
 - **Otis · Two ways to read.** Select the first and second “read” to compare a habit with a past event.
 - **Iris · Into the harbor.** Jump to “sunrise” and then back to “lighthouse” across a chunk boundary.
 
 Use Tab and Enter to jump between words. Seeking replays the recorded audio. The line below the text shows each word’s byte range, playback time, chunk number and pronunciation source. Watch the source switch from `context` to `builtin` as Otis reads the two sentences.
+
+## Offline playback
+
+Sign in to GitHub and download **read-along** under **Artifacts** in a [successful main CI run](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). Extract the ZIP and open `index.html` with JavaScript enabled. The page contains all three recordings. GitHub retains each ZIP for 14 days.
 
 ## Generate the page and run the benchmark
 

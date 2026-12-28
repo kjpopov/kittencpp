@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import hashlib
 import html
 import io
 import json
@@ -152,6 +153,13 @@ def generate(model, repeat, output):
         peak / (1024**2 if sys.platform == "darwin" else 1024), 2
     )
     template = Path(__file__).with_name("player.html").read_text(encoding="utf-8")
+    # Allow only the player's own script and stylesheet, including offline.
+    for tag in ("script", "style"):
+        content = template.split(f"<{tag}>", 1)[1].split(f"</{tag}>", 1)[0]
+        digest = hashlib.sha256(content.encode()).digest()
+        template = template.replace(
+            "{{" + tag + "}}", base64.b64encode(digest).decode()
+        )
     payload = html.escape(json.dumps({"rate": report["sample_rate"], "clips": clips}))
     output.mkdir(parents=True, exist_ok=True)
     (output / "benchmark.json").write_text(

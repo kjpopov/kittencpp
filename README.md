@@ -12,7 +12,11 @@ Give it a Markdown article and you get a WAV recording plus word timings for hig
 
 ## Listen and follow along
 
-[Try three interactive examples](examples/read-along/): hear Eleanor read a price, compare Otis’s two ways to say “read,” or jump between words in Iris’s story. Sign in to GitHub, download **read-along** from a [successful main build](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess), unzip it and open `index.html` offline. The ZIP includes benchmark results. [Run the benchmark yourself](examples/read-along/#generate-the-page-and-run-the-benchmark).
+**[Play the interactive examples](https://kjpopov.github.io/kittencpp/)** in your browser. Select any word to hear it in context. No installation or sign-in required.
+
+[Eleanor · At the café](https://kjpopov.github.io/kittencpp/#eleanor) · [Otis · Two ways to read](https://kjpopov.github.io/kittencpp/#otis) · [Iris · Into the harbor](https://kjpopov.github.io/kittencpp/#iris)
+
+[View benchmark results](https://kjpopov.github.io/kittencpp/benchmark.json) · [Run the benchmark yourself](examples/read-along/#generate-the-page-and-run-the-benchmark)
 
 ## Try it
 
