@@ -82,6 +82,11 @@ jobs:
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ready: ${{ steps.site.outputs.ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,29 +108,31 @@ jobs:
         run: >-
           uv run --isolated --no-project --python 3.12 --with playwright==1.66.1
           python -I tests/read_along_browser.py build-check/read-along/index.html
+      - name: Stage the tested player only for a merged main PR
+        id: site
+        if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > "$RUNNER_TEMP/pulls.json"
+          python3 -I tools/stage_player.py < "$RUNNER_TEMP/pulls.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.site.outputs.ready == 'true'
         with:
           name: read-along
-          path: |
-            build-check/read-along/index.html
-            build-check/read-along/benchmark.json
+          path: ${{ runner.temp }}/read-along
           if-no-files-found: error
           retention-days: 14
-      - name: Stage only the tested player and report for Pages
-        if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        id: site
-        run: |
-          mkdir "$RUNNER_TEMP/read-along"
-          cp build-check/read-along/{index.html,benchmark.json} "$RUNNER_TEMP/read-along/"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: steps.site.outcome == 'success'
+        if: steps.site.outputs.ready == 'true'
         with:
           path: ${{ runner.temp }}/read-along
 
   pages:
     name: Publish read-along examples
     needs: [checks, browser, codeql]
-    if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.browser.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
