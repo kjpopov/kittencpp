@@ -73,7 +73,10 @@ Treat all PR artifacts as untrusted. Opening a downloaded player runs JavaScript
 
 PR runs pass only `recordings.json` and `benchmark.json` in `read-along-data`. The maintainer’s merge into `main` is the review decision. Before sharing the playable ZIP or staging Pages, CI checks that the exact commit is the merge result of a PR into this repository’s `main`. Direct pushes without a matching merge, scheduled runs and forks skip publication. Pages also requires successful native, browser and CodeQL jobs.
 
-If Chrome fails, retry the failed job while `read-along-data` is available (14 days). After expiry, start a fresh run with **Actions → CI → Run workflow** on `main` to rebuild the current merged examples. To retest an open PR after expiry, rerun all jobs on its original run.
+If Chrome fails, retry the failed job while `read-along-data` is available (14 days). After the recordings expire:
+
+- **Open PR:** Rerun all jobs to regenerate the recordings. [GitHub allows reruns for 30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) from the initial run. After that, push a new commit to the PR branch to trigger fresh CI.
+- **Merged examples:** Use **Actions → CI → Run workflow** on `main` to rebuild the current examples.
 
 ## GitHub Actions
 
