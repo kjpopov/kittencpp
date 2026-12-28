@@ -1,5 +1,6 @@
 # kittencpp
 
+[![Latest release](https://img.shields.io/github/v/release/kjpopov/kittencpp)](https://github.com/kjpopov/kittencpp/releases/latest)
 [![CI](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml/badge.svg)](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml)
 [![Codecov coverage on main](https://codecov.io/gh/kjpopov/kittencpp/branch/main/graph/badge.svg)](https://app.codecov.io/gh/kjpopov/kittencpp)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
