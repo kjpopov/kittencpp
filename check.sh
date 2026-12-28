@@ -129,6 +129,10 @@ wheel() (
     uv pip install --offline --no-deps --python "$python" "$file"
     unset LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH
     "$python" -I tests/wheel.py "$work/model" "$file"
+    if [[ ${1:-} == examples ]]; then
+        "$python" -I examples/read-along/generate.py
+        "$python" -I tests/read_along.py "$work/read-along"
+    fi
     mv "$file" "$work/dist/"
     printf 'Verified wheel: %s\n' "$work/dist/${file##*/}"
 )
@@ -178,7 +182,7 @@ case "${1:-all}" in
     all) lint; assets; configure; test_build release OFF
         uvx clang-tidy@23.1.8 --quiet -p "$work/release" src/*.cpp tests/*.c tests/*.cpp examples/reader/playback.cpp
         test_build sanitize ON
-        coverage; wheel ;;
+        coverage; wheel examples ;;
     wheel) assets; wheel ;;
     release) assets; configure; test_build release OFF ;;
     coverage) assets; configure; coverage ;;

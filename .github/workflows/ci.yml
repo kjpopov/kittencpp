@@ -66,6 +66,41 @@ jobs:
           path: build-check/dist/*.whl
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.cc == 'clang'
+        with:
+          name: read-along
+          path: |
+            build-check/read-along/index.html
+            build-check/read-along/benchmark.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Stage only the tested player and report for Pages
+        if: matrix.cc == 'clang' && github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        id: site
+        run: |
+          mkdir "$RUNNER_TEMP/read-along"
+          cp build-check/read-along/{index.html,benchmark.json} "$RUNNER_TEMP/read-along/"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.site.outcome == 'success'
+        with:
+          path: ${{ runner.temp }}/read-along
+
+  pages:
+    name: Publish read-along examples
+    needs: [checks, codeql]
+    if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   codecov:
     name: Codecov

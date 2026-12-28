@@ -10,6 +10,14 @@ kittencpp reads English text aloud in 11 voices using [Kitten TTS 2 Mini](https:
 
 Give it a Markdown article and you get a WAV recording plus word timings for highlighting the original text. It reads link labels, skips fenced code blocks and keeps phrases like `$12.50` together as you hear “twelve dollars fifty cents.”
 
+## Listen and follow along
+
+**[Play the interactive examples](https://kjpopov.github.io/kittencpp/)** in your browser. Select any word to hear it in context. No installation or sign-in required.
+
+[Eleanor · At the café](https://kjpopov.github.io/kittencpp/#eleanor) · [Otis · Two ways to read](https://kjpopov.github.io/kittencpp/#otis) · [Iris · Into the harbor](https://kjpopov.github.io/kittencpp/#iris)
+
+[View benchmark results](https://kjpopov.github.io/kittencpp/benchmark.json) · [Run the benchmark yourself](examples/read-along/#generate-the-page-and-run-the-benchmark)
+
 ## Try it
 
 On Apple Silicon macOS or x86-64 Linux, [install the prerequisites](docs/build.md#prerequisites), then run these commands from the repository root:

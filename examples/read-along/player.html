@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; script-src 'sha256-{{script}}'; style-src 'sha256-{{style}}'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read along · kittencpp</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #173e38; background: #f3f4eb; font: 1rem/1.55 system-ui, sans-serif }
+  main { margin: auto; max-width: 48rem; padding: clamp(1rem, 4vw, 2.5rem) }
+  header { padding-bottom: 1rem }
+  h1,h2 { font: 500 2rem/1.15 Georgia, serif; margin: .4em 0 }
+  h1 { font-size: clamp(2.6rem, 7vw, 4.5rem); letter-spacing: -.04em }
+  p { margin: .6rem 0; color: #47605a }
+  section { scroll-margin-top: 1rem; background: #fffefa; border: 1px solid #d5ddd5; border-radius: 1rem;
+            margin: 1rem 0; padding: clamp(1rem, 4vw, 2rem) }
+  small { font-weight: 700; text-transform: uppercase; letter-spacing: .11em; color: #23685d }
+  audio { display: block; width: 100%; margin: 1.2rem 0 }
+  .text { font: 1.35rem/1.85 Georgia, serif; margin: 1rem 0 }
+  button { cursor: pointer; color: inherit; font: inherit; background: transparent;
+           padding: 0; border: 0; border-radius: .2rem }
+  button:hover { background: #dcf4e3 }
+  button:focus-visible { outline: 3px solid #237566; outline-offset: 2px }
+  button[aria-current] { background: #ffdb79; color: #183632 }
+  output { font: .85rem/1.5 ui-monospace, monospace; color: #41635b }
+  a { color: #23685d; text-underline-offset: .18em }
+</style>
+<main>
+  <header>
+    <small><a href="https://github.com/kjpopov/kittencpp">kittencpp</a> · Mini English</small>
+    <h1>Read along</h1>
+    <p>Play a recording or select a word to start there. The highlighted words follow the audio, even when you change speed.</p>
+  </header>
+  <noscript>Enable JavaScript to use these offline recordings.</noscript>
+  <div id="examples"></div>
+  <p>Generated offline with Kitten TTS 2 Mini. Timings show the original UTF-8 byte range and the position in each recording.</p>
+  <a href="benchmark.json" download>Download benchmark results (JSON)</a>
+</main>
+<template id="card">
+  <section>
+    <small></small><h2></h2><p></p>
+    <audio controls preload="metadata"></audio>
+    <div class="text"></div>
+    <output aria-live="off"></output>
+  </section>
+</template>
+<div hidden id="data"><!-- recordings --></div>
+<script>
+  const {rate, clips} = JSON.parse(document.getElementById('data').textContent);
+  const players = [];
+  const decode = new TextDecoder('utf-8', {fatal: true});
+  for (const clip of clips) {
+    const card = document.getElementById('card').content.cloneNode(true);
+    card.querySelector('section').id = clip.voice;
+    card.querySelector('small').textContent = clip.voice;
+    card.querySelector('h2').textContent = clip.title;
+    card.querySelector('p').textContent = clip.cue;
+    const audio = card.querySelector('audio');
+    const line = card.querySelector('.text');
+    const timing = card.querySelector('output');
+    audio.src = 'data:audio/wav;base64,' + clip.wav;
+    audio.setAttribute('aria-label', clip.title + ' by ' + clip.voice);
+    players.push(audio);
+    const bytes = new TextEncoder().encode(clip.text);
+    const slice = (a, b) => decode.decode(bytes.subarray(a, b));
+    let cursor = 0;
+    const buttons = clip.words.map(word => {
+      line.append(slice(cursor, word.begin));
+      const button = document.createElement('button');
+      button.textContent = slice(word.begin, word.end);
+      button.onclick = () => {
+        audio.currentTime = word.start / rate;
+        audio.play().catch(error => {
+          if (error.name !== 'AbortError') timing.textContent = 'Use the audio controls to play.';
+        });
+      };
+      line.append(button);
+      cursor = word.end;
+      return button;
+    });
+    line.append(slice(cursor));
+
+    let frame, current;
+    function highlight() {
+      const sample = Math.round(audio.currentTime * rate);
+      const index = clip.words.findIndex(w => w.start <= sample && sample < w.stop);
+      if (index === current) return;
+      buttons[current]?.removeAttribute('aria-current');
+      current = index;
+      if (index >= 0) {
+        buttons[index].setAttribute('aria-current', 'true');
+        const w = clip.words[index];
+        timing.textContent = `Bytes [${w.begin}, ${w.end}) · ${(w.start/rate).toFixed(3)}–${(w.stop/rate).toFixed(3)} s · Chunk ${w.chunk} · ${w.source}`;
+      } else {
+        timing.textContent = `${clip.words.length} ranges · ${rate/1000} kHz`;
+      }
+    }
+    function tick() {
+      highlight();
+      if (!audio.paused) frame = requestAnimationFrame(tick);
+    }
+    audio.onplay = () => {
+      for (const player of players) if (player !== audio) player.pause();
+      cancelAnimationFrame(frame);
+      tick();
+    };
+    audio.onpause = audio.onseeked = audio.onended = highlight;
+    highlight();
+    document.getElementById('examples').append(card);
+  }
+</script>
+</html>
