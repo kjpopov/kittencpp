@@ -19,13 +19,14 @@ jobs:
         with:
           version: '0.13.5'
           enable-cache: false
-      - run: ./check.sh all
+      - id: build
+        run: ./check.sh all
         env:
           CC: clang
           CXX: clang++
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheel-macos-arm64
-          path: build-check/dist/*.whl
+          path: ${{ steps.build.outputs.wheel }}
           if-no-files-found: error
           retention-days: 7

@@ -5,14 +5,10 @@ cd "$(dirname "$0")"
 work="$PWD/build-check"
 offline=0
 mkdir -p "$work"
-# Invalidate previous outputs even if lint, downloads or compilation fail.
-case "${1:-all}" in
-    all|wheel)
-        if [[ -L "$work/dist" ]]; then echo 'Expected a local dist directory' >&2; exit 1; fi
-        mkdir -p "$work/dist"
-        rm -f "$work/dist/"kittencpp-*.whl
-        ;;
-esac
+# Serialize access to the shared SDK, model and CMake trees in this checkout.
+# Bash keeps descriptor 9 open for the lifetime of the build, including on failure.
+exec 9<"$work"
+python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64)
         sdk=onnxruntime-osx-arm64-1.32.0
@@ -93,7 +89,8 @@ configure() {
 wheel() (
     python3 -I tests/wheel_output.py
     local dir="$work/wheel" stage venv python
-    mkdir -p "$dir"
+    if [[ -L "$work/dist" ]]; then echo 'Expected a local dist directory' >&2; exit 1; fi
+    mkdir -p "$dir" "$work/dist"
     # Keep staging on the output filesystem for atomic publication.
     stage=$(mktemp -d "$work/dist/.stage.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
@@ -136,8 +133,7 @@ wheel() (
         "$python" -I examples/read-along/generate.py
         "$python" -I tests/read_along.py "$work/read-along"
     fi
-    mv "$file" "$work/dist/"
-    printf 'Verified wheel: %s\n' "$work/dist/${file##*/}"
+    python3 -I tools/publish_wheel.py "$file"
 )
 
 test_build() {
