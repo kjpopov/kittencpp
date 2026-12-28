@@ -67,14 +67,43 @@ jobs:
           path: ${{ steps.build.outputs.wheel }}
           if-no-files-found: error
           retention-days: 7
-      - name: Test the offline read-along player in headless Chrome
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.cc == 'clang'
+        with:
+          name: read-along-data
+          path: |
+            build-check/read-along/recordings.json
+            build-check/read-along/benchmark.json
+          if-no-files-found: error
+          retention-days: 1
+
+  browser:
+    name: Read-along / Chrome
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.5'
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: read-along-data
+          path: build-check/read-along
+      - name: Render and validate the player from the Clang recordings
+        run: |
+          python3 -I examples/read-along/generate.py --render-only
+          python3 -I tests/read_along.py build-check/read-along
+      - name: Test the offline read-along player in headless Chrome
         timeout-minutes: 3
         run: >-
           uv run --isolated --no-project --python 3.12 --with playwright==1.66.1
           python -I tests/read_along_browser.py build-check/read-along/index.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.cc == 'clang'
         with:
           name: read-along
           path: |
@@ -83,7 +112,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Stage only the tested player and report for Pages
-        if: matrix.cc == 'clang' && github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         id: site
         run: |
           mkdir "$RUNNER_TEMP/read-along"
@@ -95,7 +124,7 @@ jobs:
 
   pages:
     name: Publish read-along examples
-    needs: [checks, codeql]
+    needs: [checks, browser, codeql]
     if: github.repository == 'kjpopov/kittencpp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -20,7 +20,9 @@ Follow the [Python installation guide](../../docs/python.md#install-a-platform-w
 build-check/venv/bin/python -I examples/read-along/generate.py --repeat 3
 ```
 
-The generator prints the page's `file:` URL. It uses `build-check/model` and writes `index.html` and `benchmark.json` in `build-check/read-along`. Override those paths with `--model` and `--output`. Run `./check.sh` to build and test the same example with a fresh wheel.
+The generator prints the page's `file:` URL. It uses `build-check/model` and writes `index.html`, `benchmark.json` and an intermediate `recordings.json` in `build-check/read-along`. Override those paths with `--model` and `--output`. Run `./check.sh` to build and test the same example with a fresh wheel.
+
+To rebuild the player from those recordings without running synthesis, use `python3 -I examples/read-along/generate.py --render-only`. CI uses this step to test the player in a separate browser job. Only the HTML and benchmark go into the final ZIP and GitHub Pages.
 
 [generate.py](generate.py) loads the verified Mini bundle once. For each passage it warms up once, then measures the requested number of complete streams using the interactive profile at 1×. The page embeds the final run of each passage. The report includes individual measurements and medians:
 

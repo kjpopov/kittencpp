@@ -65,6 +65,7 @@ assets() {
 lint() {
     uvx --from shellcheck-py==0.12.0.1 shellcheck check.sh
     uvx --from actionlint-py==1.7.12.25 actionlint
+    uv run --isolated --no-project --python 3.12 --with pyyaml==6.0.3 python -I tests/ci_workflow.py
     uvx clang-format@23.1.8 --dry-run --Werror include/*.h include/*.hpp src/*.hpp src/*.cpp tests/*.c tests/*.cpp examples/reader/*.cpp examples/reader/*.hpp
     fetch "https://github.com/google/osv-scanner/releases/download/v2.8.1/$scanner" "$work/$scanner" "$scanner_hash"
     chmod +x "$work/$scanner"

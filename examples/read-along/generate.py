@@ -16,8 +16,6 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-from kittencpp import Engine
-
 EXAMPLES = [
     (
         "At the café",
@@ -109,6 +107,8 @@ def recording(text, chunks, rate):
 
 
 def generate(model, repeat, output):
+    from kittencpp import Engine
+
     selector = f"@mini:{model.resolve(strict=True)}"
     start = perf_counter()
     with Engine(selector) as engine:
@@ -152,6 +152,17 @@ def generate(model, repeat, output):
     report["peak_mib"] = round(
         peak / (1024**2 if sys.platform == "darwin" else 1024), 2
     )
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "benchmark.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
+    (output / "recordings.json").write_text(
+        json.dumps({"rate": report["sample_rate"], "clips": clips}), encoding="utf-8"
+    )
+
+
+def render(output):
+    recordings = json.loads((output / "recordings.json").read_text(encoding="utf-8"))
     template = Path(__file__).with_name("player.html").read_text(encoding="utf-8")
     # Allow only the player's own script and stylesheet, including offline.
     for tag in ("script", "style"):
@@ -160,11 +171,7 @@ def generate(model, repeat, output):
         template = template.replace(
             "{{" + tag + "}}", base64.b64encode(digest).decode()
         )
-    payload = html.escape(json.dumps({"rate": report["sample_rate"], "clips": clips}))
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "benchmark.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
+    payload = html.escape(json.dumps(recordings))
     page = output / "index.html"
     page.write_text(template.replace("<!-- recordings -->", payload), encoding="utf-8")
     print(page.resolve().as_uri())
@@ -175,7 +182,14 @@ if __name__ == "__main__":
     parser.add_argument("--model", type=Path, default=Path("build-check/model"))
     parser.add_argument("--output", type=Path, default=Path("build-check/read-along"))
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument(
+        "--render-only",
+        action="store_true",
+        help="reuse recordings.json in the output directory",
+    )
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("--repeat must be positive")
-    generate(args.model, args.repeat, args.output)
+    if not args.render_only:
+        generate(args.model, args.repeat, args.output)
+    render(args.output)

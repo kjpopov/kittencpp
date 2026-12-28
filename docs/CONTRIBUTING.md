@@ -63,7 +63,9 @@ uv run --isolated --no-project --python 3.12 --with playwright==1.66.1 \
   python -I tests/read_along_browser.py build-check/read-along/index.html
 ```
 
-Linux Clang CI runs this check with the runner's installed Chrome before uploading the page or staging it for GitHub Pages. The browser check is optional locally. It uses installed Chrome by default; append `msedge` to use Microsoft Edge.
+The browser check is optional locally. It uses installed Chrome by default; append `msedge` to use Microsoft Edge.
+
+In CI, the Linux Clang job passes the recordings and benchmark to a separate Chrome job as JSON. The Chrome job renders the player from the same commit and tests it before uploading the `read-along` ZIP or staging GitHub Pages. Codecov depends only on the native checks, so a browser failure or timeout leaves coverage reporting available.
 
 ## GitHub Actions
 
