@@ -30,7 +30,12 @@ def check_ranges(page):
             expect(timing).to_contain_text(f"Bytes [{begin}, {end})")
             expect(timing).to_contain_text(f"Chunk {word['chunk']} · {word['source']}")
         audio.evaluate("audio => { audio.currentTime = 0; }")
-        expect(card.locator("button[aria-current]")).to_have_count(0)
+        current = card.locator("button[aria-current]")
+        if clip["words"][0]["start"] == 0:
+            expect(buttons.first).to_have_attribute("aria-current", "true")
+            expect(current).to_have_count(1)
+        else:
+            expect(current).to_have_count(0)
         print(f"{clip['voice']}: checked {len(clip['words'])} highlights")
 
 
