@@ -15,7 +15,7 @@ mac = sys.platform == "darwin"
 platform = "macosx_14_0_arm64" if mac else "manylinux_2_39_x86_64"
 assert wheel.name.endswith(f"-py3-none-{platform}.whl"), wheel
 package = Path(kittencpp.__file__).resolve().parent
-assert package.is_relative_to(sys.prefix), package
+assert package.is_relative_to(Path(sys.prefix).resolve()), package
 metadata = distribution("kittencpp").metadata
 assert metadata["License-Expression"] == "MIT OR Apache-2.0"
 notices = {
