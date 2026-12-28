@@ -75,7 +75,7 @@ jobs:
             build-check/read-along/recordings.json
             build-check/read-along/benchmark.json
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
 
   browser:
     name: Read-along / Chrome

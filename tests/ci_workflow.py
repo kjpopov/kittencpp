@@ -34,6 +34,15 @@ steps = jobs[browser]["steps"]
     for i, step in enumerate(steps)
     if step.get("with", {}).get("name") == "read-along"
 ]
-assert not jobs[browser].get("continue-on-error")
-assert not steps[test].get("continue-on-error")
+for gate in (jobs[browser], steps[test], steps[upload]):
+    # Keep GitHub's default success() condition, including for the final ZIP.
+    assert "if" not in gate, "Chrome and ZIP upload require default success conditions"
+    assert not gate.get("continue-on-error")
 assert test < upload, "Test the player before uploading it"
+
+(recordings,) = [
+    step["with"]
+    for step in jobs["checks"]["steps"]
+    if step.get("with", {}).get("name") == "read-along-data"
+]
+assert recordings["retention-days"] >= 14, "Keep recordings for Chrome retries"

@@ -67,6 +67,8 @@ The browser check is optional locally. It uses installed Chrome by default; appe
 
 In CI, the Linux Clang job passes the recordings and benchmark to a separate Chrome job as JSON. The Chrome job renders the player from the same commit and tests it before uploading the `read-along` ZIP or staging GitHub Pages. Codecov depends only on the native checks, so a browser failure or timeout leaves coverage reporting available.
 
+If Chrome fails, retry the failed job while the run's `read-along-data` artifact is available (14 days). After it expires, start a fresh run with **Actions → CI → Run workflow** on `main` to regenerate the recordings, repeat the checks and publish the examples. The fresh run leaves the original run's status unchanged.
+
 ## GitHub Actions
 
 After pushing, check the Linux Clang and GCC builds, Linux leak detection and CodeQL results for C++ and Actions. Dependabot checks action pins weekly. OSV coverage depends on published advisories; review SDK and model updates separately.
