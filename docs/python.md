@@ -6,12 +6,13 @@ Use Python 3.10+ with the standard library. The platform wheel includes `libkitt
 
 Use a wheel from a trusted build for Apple Silicon (macOS 14+) or Linux x86-64 (glibc 2.39+, such as Ubuntu 24.04). The Linux wheel also bundles OpenSSL libcrypto. For a local build, follow the [prerequisites](build.md#prerequisites) and run `./check.sh wheel` from the repository root. This prepares `build-check/model/` and prints the exact path of the verified wheel.
 
-Run only one wheel build at a time per checkout. Both `./check.sh wheel` and `./check.sh` clear previous `kittencpp-*.whl` files from `build-check/dist/` when they start. Before starting another build, finish installing the verified wheel or copy it outside `build-check/` for later use.
+Each verified build gets a unique directory under `build-check/dist/`. Overlapping `check.sh` runs in the same checkout take turns using the shared build cache. A new build leaves earlier wheels intact, even if it fails. Use the path printed by your successful build and delete old build directories when you no longer need them.
 
 After a successful build, set `wheel` to the printed path, or use the exact path of a trusted wheel you already have. For example, on Apple Silicon:
 
 ```sh
-wheel=build-check/dist/kittencpp-0.1.0-py3-none-macosx_14_0_arm64.whl
+# Replace the example build directory with the one in your “Verified wheel” line.
+wheel=build-check/dist/build-a1b2c3d4/kittencpp-0.1.0-py3-none-macosx_14_0_arm64.whl
 uv venv --python 3.12 build-check/venv
 uv pip install --offline --no-deps --python build-check/venv/bin/python "$wheel"
 ```
