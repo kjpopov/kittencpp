@@ -20,6 +20,8 @@ Give it a Markdown article and you get a WAV recording plus word timings for hig
 
 ## Try it
 
+[Download v0.1.0](https://github.com/kjpopov/kittencpp/releases/tag/v0.1.0) for the source and Python wheels. The [Mini model bundle](docs/build.md#offline-model-discovery) is separate.
+
 On Apple Silicon macOS or x86-64 Linux, [install the prerequisites](docs/build.md#prerequisites), then run these commands from the repository root:
 
 ```sh
