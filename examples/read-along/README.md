@@ -10,7 +10,9 @@ Use Tab and Enter to jump between words. Seeking replays the recorded audio. The
 
 ## Offline playback
 
-Sign in to GitHub and download **read-along** under **Artifacts** in a [successful main CI run](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). Extract the ZIP and open `index.html` with JavaScript enabled. The page contains all three recordings. GitHub retains each ZIP for 14 days.
+Sign in to GitHub and choose a [successful main CI run](https://github.com/kjpopov/kittencpp/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) for a merged PR in `kjpopov/kittencpp`. Under **Artifacts**, download **read-along** (available for 14 days). Extract the ZIP and open `index.html` to play all three recordings.
+
+Only open a player from a build you trust. The HTML runs JavaScript even offline. Avoid HTML from pull request artifacts, including older downloads. See [how to review read-along changes](../../docs/CONTRIBUTING.md#review-read-along-changes).
 
 ## Generate the page and run the benchmark
 

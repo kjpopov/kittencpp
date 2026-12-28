@@ -79,7 +79,7 @@ Deferred CodeRabbit follow-ups from [#27](https://github.com/kjpopov/kittencpp/p
 - [x] Resolve both the installed package path and the virtual environment prefix in the wheel smoke test. Cover an environment reached through a symlink.
 - [x] Give each verified wheel build a distinct output path so a later run cannot replace or remove the file before installation. Test overlapping builds.
 - [x] Run the read-along player in a headless browser in CI. Check word highlighting, seeking across chunks, keyboard controls and exclusive playback.
-- [ ] Keep public previews limited to reviewed builds. Make the trust boundary explicit for PR artifacts containing JavaScript, including in reviewer instructions.
+- [x] Keep public previews limited to reviewed builds. Make the trust boundary explicit for PR artifacts containing JavaScript, including in reviewer instructions.
 
 ## v0.2.0 · Pronunciation and phrasing
 

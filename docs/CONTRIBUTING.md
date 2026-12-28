@@ -65,9 +65,15 @@ uv run --isolated --no-project --python 3.12 --with playwright==1.66.1 \
 
 The browser check is optional locally. It uses installed Chrome by default; append `msedge` to use Microsoft Edge.
 
-In CI, the Linux Clang job passes the recordings and benchmark to a separate Chrome job as JSON. The Chrome job renders the player from the same commit and tests it before uploading the `read-along` ZIP or staging GitHub Pages. Codecov depends only on the native checks, so a browser failure or timeout leaves coverage reporting available.
+In CI, the Linux Clang job passes the recordings and benchmark to a separate Chrome job as JSON. The Chrome job renders the player from the same commit and tests it on PRs and on `main`. Codecov depends only on the native checks, so a browser failure or timeout leaves coverage reporting available.
 
-If Chrome fails, retry the failed job while the run's `read-along-data` artifact is available (14 days). After it expires, start a fresh run with **Actions → CI → Run workflow** on `main` to regenerate the recordings, repeat the checks and publish the examples. The fresh run leaves the original run's status unchanged.
+### Review read-along changes
+
+Treat all PR artifacts as untrusted. Opening a downloaded player runs JavaScript supplied by the contributor, even offline. Review the changes to the template, generator and workflow as text. Use the Chrome job log to check playback; avoid opening HTML from PRs, including older ZIPs. A green check, GitHub sign-in and the page’s own content security policy do not establish trust.
+
+PR runs pass only `recordings.json` and `benchmark.json` in `read-along-data`. The maintainer’s merge into `main` is the review decision. Before sharing the playable ZIP or staging Pages, CI checks that the exact commit is the merge result of a PR into this repository’s `main`. Direct pushes without a matching merge, scheduled runs and forks skip publication. Pages also requires successful native, browser and CodeQL jobs.
+
+If Chrome fails, retry the failed job while `read-along-data` is available (14 days). After expiry, start a fresh run with **Actions → CI → Run workflow** on `main` to rebuild the current merged examples. To retest an open PR after expiry, rerun all jobs on its original run.
 
 ## GitHub Actions
 
