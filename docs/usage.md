@@ -26,6 +26,8 @@ The engine looks for paragraph and sentence breaks, then clause punctuation such
 
 The CLI publishes the WAV when synthesis finishes. For playback as chunks arrive, use the [streaming API](embedding.md#stream-long-documents).
 
+On Apple Silicon, the speech model uses up to six inference threads when the fastest CPU cluster has more than four cores. Other hosts and Macs without that hardware information keep the four-thread default. This setting applies to each engine, including the Python and C bindings.
+
 ## Pronunciation dictionaries
 
 Use a local dictionary to change how a word sounds while keeping one highlight for the original spelling. For example, make “read” rhyme with “reed” and spell out “API”:

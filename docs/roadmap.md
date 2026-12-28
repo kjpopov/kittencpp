@@ -32,6 +32,7 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 
 - [x] Offer interactive, narration and adaptive profiles. Default to adaptive: start with a short phrase, then plan longer chunks. Use the same deterministic plan for `stream` and `speak` with identical settings.
 - [x] Prefer paragraph, sentence and clause boundaries before falling back to words. Merge short endings within the 512-token limit, including padding. Measure time to first audio.
+- [x] Reduce first-buffer latency on Apple Silicon and compare the first chunk’s words and timings with the four-thread baseline.
 - [ ] Compare long sentences and short endings in a blind listening test against the previous planner.
 - [x] Support [cooperative cancellation](embedding.md#stop-a-reading). Measure stop latency, prevent further callbacks after cancellation completes and verify that the loaded engine can be reused.
 - [x] [Resume from a UTF-8 byte offset](embedding.md#resume-at-a-selection) with configurable word, sentence or paragraph boundaries. Preserve Markdown context and treat a click inside `$12.50` as a selection of the whole amount.
@@ -44,8 +45,15 @@ Check off each item in the PR that delivers it. Split larger items into smaller 
 - [x] Build a thin [Python `ctypes` package](python.md) with explicit cleanup, exceptions and tests for streaming, stopping and seeking.
 - [x] Discover [verified model assets and the English grammar offline](build.md#offline-model-discovery), independently of the build tree and Conan cache.
 - [x] Package [Python wheels](python.md) for macOS arm64 and Linux x86-64. Verify native runtime dependencies, licenses and third-party notices in clean environments.
-- [ ] In [screen-reader](https://github.com/kjpopov/screen-reader), add a selectable Kitten backend with a reusable engine, bounded playback queue and cancellation. Send original Markdown and stream PCM with word ranges.
-- [ ] Map UTF-8 byte offsets to browser text positions. Verify highlights, cache replay and click-to-seek during generation. Compare first audio latency, memory and listening quality before switching defaults and retiring estimated timings and the PyTorch aligner.
+
+### Screen-reader migration (private application)
+
+These results come from local tests and the maintainer’s feedback on the private screen-reader PRs. The public engine CI covers the bindings separately.
+
+- [x] Add Kitten as a selectable backend with a reusable engine, cancellation and a one-chunk queue between synthesis and the WebSocket ([reader #3](https://github.com/kjpopov/screen-reader/pull/3)). Stream PCM with UTF-8 ranges in the original Markdown and word timings.
+- [x] Verify browser text mapping in Brave and Edge. All six spoken ranges highlighted in order during live playback and cached 1.5× replay. Seeking back to Café and jumping to a price during synthesis both passed.
+- [x] Compare latency and memory before migration. On an M3 Pro, four sentences with alignment off gave median first PCM of 560 ms (Kitten/Eleanor) and 182 ms (Woof/Juno) over three warm requests. Peak process RSS was 470 and 342 MiB respectively.
+- [x] Complete a maintainer listening and navigation check, then retire Woof, estimated timings and the PyTorch aligner ([reader #4](https://github.com/kjpopov/screen-reader/pull/4)). This was a usability check; comparative listening quality remains unmeasured.
 
 ## P1 · English pronunciation
 

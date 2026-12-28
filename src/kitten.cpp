@@ -11,6 +11,9 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
+#if defined(__APPLE__) && defined(__aarch64__)
+#include <sys/sysctl.h>
+#endif
 
 namespace kitten {
 namespace {
@@ -20,6 +23,21 @@ using Json = std::unique_ptr<json_object, decltype(&json_object_put)>;
 using Archive = std::unique_ptr<zip_t, decltype(&zip_discard)>;
 using Voice = std::array<float, 256>;
 constexpr size_t samples_per_frame = 600;
+
+// On Apple Silicon the fastest core cluster can have more than four cores.
+// Limit the pool to the measured latency benefit and keep the existing fallback.
+constexpr int thread_count(int fast_cores) { return std::clamp(fast_cores, 4, 6); }
+static_assert(thread_count(0) == 4 && thread_count(4) == 4 && thread_count(5) == 5 && thread_count(12) == 6);
+
+int speech_threads() {
+#if defined(__APPLE__) && defined(__aarch64__)
+    int cores = 0;
+    size_t size = sizeof(cores);
+    if (sysctlbyname("hw.perflevel0.physicalcpu", &cores, &size, nullptr, 0) == 0 && size == sizeof(cores))
+        return thread_count(cores);
+#endif
+    return thread_count(0);
+}
 
 Json dictionary(const std::filesystem::path& path) {
     Json data(json_object_from_file(path.c_str()), json_object_put);
@@ -110,7 +128,7 @@ struct Engine::Impl {
         voice_ids = list_voices(voices.get());
         g2p = load_g2p(env, dir, dictionaries.g2p_model);
         Ort::SessionOptions options;
-        options.SetIntraOpNumThreads(4);
+        options.SetIntraOpNumThreads(speech_threads());
         session = Ort::Session(env, (dir / "kitten_tts_2_mini.onnx").c_str(), options);
     }
 };
