@@ -77,6 +77,7 @@ Keep WAV and TSV. Derive every export from half-open UTF-8 byte ranges in the or
 
 ## P1 · Quality and performance
 
+- [x] Publish a [standalone integration benchmark and playable read-along examples](../examples/read-along/) using the public Python wheel, with downloadable recordings, UTF-8 highlights and click-to-seek.
 - [x] Lock Conan dependencies and share build, lint, dependency and sanitizer checks between local development and CI.
 - [x] Generate LLVM coverage for the library and CLI, publish Linux reports to Codecov and link the dashboard from the README badge.
 - [ ] Build a small regression corpus for pronunciation, skipped words, long silences and timestamp drift against aligned speech.
