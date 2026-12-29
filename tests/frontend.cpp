@@ -200,6 +200,20 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("Unexpected entity decoding");
 #ifdef KITTEN_TEST_GRAMMAR
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
+             {"Meet on 2024-02-29.", "Meet on February twenty ninth twenty twenty four."},
+             {"[2000-02-29](url)", "February twenty ninth two thousand"},
+             {"(1999-09-09)", "(September ninth nineteen ninety nine)"},
+             {"2024-**07**-04", "July fourth twenty twenty four"},
+             {"1000-01-01", "January first one thousand"},
+             {"2999-12-31", "December thirty first twenty nine ninety nine"}})
+        if (tokens(written) != tokens(spoken)) throw std::runtime_error("Unexpected date: " + std::string(written));
+    for (const auto text : {"1900-02-29", "2023-02-29", "2024-04-31", "2024-00-01", "2024-13-01", "2024-01-00",
+                            "2024-01-32", "0999-12-31", "3000-01-01", "2024-2-9", "02/03/2024", "v2024-02-29",
+                            "2024-02-29T12:00", "2024-02-29-1", "2024-02-290", "2024-02-29.1"})
+        if (tokens(text) != tokens("`" + std::string(text) + "`"))
+            throw std::runtime_error("Partial or invalid date match: " + std::string(text));
+    if (tokens("`2024-02-29`") == tokens("2024-02-29")) throw std::runtime_error("Expanded date inside inline code");
+    for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Walk 1.5–2 km.", "Walk one point five to two kilometers."},
              {"Wait 250ms.", "Wait two hundred and fifty milliseconds."},
              {"1 mm, 2cm, 1 m", "one millimeter, two centimeters, one meter"},
@@ -305,6 +319,11 @@ int main(int argc, char** argv) try {
     start_at("One. Two, three? Four!", {4, ResumeBoundary::sentence}, "Two", "Two, three? Four!");
     start_at("One. Two, three? Four!", {10, ResumeBoundary::sentence}, "Two", "Two, three? Four!");
 #ifdef KITTEN_TEST_GRAMMAR
+    constexpr std::string_view date = "Café. Meet on [2024-**02**&#45;29](url) at noon.";
+    for (size_t i = date.find("2024"); i < date.find(']'); ++i)
+        start_at(date, {i}, "2024-**02**&#45;29", "February twenty ninth twenty twenty four at noon.");
+    start_at(date, {date.find("29"), ResumeBoundary::sentence}, "Meet",
+             "Meet on February twenty ninth twenty twenty four at noon.");
     constexpr std::string_view price = "Earlier. Pay [**$12.50**](url) now.";
     for (size_t i = price.find('$'); i < price.find("**]"); ++i)
         start_at(price, {i}, "$12.50", "twelve dollars fifty cents now.");
