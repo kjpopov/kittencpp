@@ -72,9 +72,7 @@ These results come from local tests and the maintainer’s feedback on the priva
 - [x] Choose a project license: MIT or Apache-2.0, at your option.
 - [x] Include both license texts and [document third-party notices](build.md#wheel-licenses-and-notices) before the first release.
 
-## v0.1.1 · Maintenance candidates
-
-Deferred CodeRabbit follow-ups from [#27](https://github.com/kjpopov/kittencpp/pull/27) and [#29](https://github.com/kjpopov/kittencpp/pull/29). These can ship independently of the next feature release.
+## v0.1.1 · Wheel builds and read-along previews
 
 - [x] Resolve both the installed package path and the virtual environment prefix in the wheel smoke test. Cover an environment reached through a symlink.
 - [x] Give each verified wheel build a distinct output path so a later run cannot replace or remove the file before installation. Test overlapping builds.
