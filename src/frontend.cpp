@@ -11,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #ifdef KITTEN_GRAMMAR
+#include <chrono>
 #include <kitten_text_processing/normalizer.hpp>
 #include <regex>
 #endif
@@ -297,6 +298,17 @@ std::string measurement(const Grammar& grammar, const std::cmatch& match) {
     return {};
 }
 
+// The grammar accepts impossible dates. The pattern below already guarantees
+// four year digits and two digits each for month and day.
+bool valid_date(const char* date) {
+    int year = 0;
+    unsigned month = 0, day = 0;
+    std::from_chars(date, date + 4, year);
+    std::from_chars(date + 5, date + 7, month);
+    std::from_chars(date + 8, date + 10, day);
+    return std::chrono::year_month_day{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{day}}.ok();
+}
+
 // The grammar returns text without alignment. Feed it one bounded expression at
 // a time so all expanded words share a source range and stay in the same chunk.
 std::cmatch expression(string_view text, size_t pos) {
@@ -306,19 +318,20 @@ std::cmatch expression(string_view text, size_t pos) {
     if (!before.empty() && " (\"'[{\t:;"sv.find(before.back()) == string_view::npos && !before.ends_with("“") &&
         !before.ends_with("—") && !before.ends_with("–") && !before.ends_with("\u00a0"))
         return {};
-    // Only the measurement branch captures: optional lower endpoint, final value, unit.
+    // Captures: optional lower endpoint, final value, unit, or a complete calendar date.
     static const std::string integer = R"((?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8}))";
     static const std::string quantity = "(" + integer + R"((?:\.[0-9]{1,6})?))";
     static const std::string space = R"((?: |\xC2\xA0)?)";
     static const std::regex pattern(
         R"((?:\$|€|£))" + integer + R"((?:\.[0-9]{1,2})?(?:(?: |\xC2\xA0)(?:million|billion|trillion)\b)?)" +
         R"(|(?:0?[1-9]|1[0-2]):[0-5][0-9])" + space + "(?:am|pm|AM|PM)" + "|(?:" + quantity + space + "(?:-|–)" +
-        space + ")?" + quantity + space + "([a-zA-Z]{1,2})");
+        space + ")?" + quantity + space + "([a-zA-Z]{1,2})" + R"(|([12][0-9]{3}-[0-9]{2}-[0-9]{2}))");
     std::cmatch match;
     const auto prefix = rest.substr(0, 48); // Two 18-byte numbers, en dash, three NBSPs and suffix.
     if (!std::regex_search(prefix.data(), prefix.data() + prefix.size(), match, pattern,
                            std::regex_constants::match_continuous))
         return {};
+    if (match[4].matched && !valid_date(match[4].first)) return {};
     const auto length = static_cast<size_t>(match.length());
     const auto after = rest.substr(length);
     if (!after.empty() && " \t\r\n.,;:!?)]}\"'"sv.find(after.front()) == string_view::npos && !after.starts_with("—") &&

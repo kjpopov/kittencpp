@@ -73,6 +73,13 @@ int main(int argc, char** argv) try {
         },
         kitten::ReadingProfile::narration);
     require(measured == walk.words.size(), "Missing streamed measurement");
+    constexpr std::string_view meeting = "Café. Meet on [2024-**02**-29](url) at noon.";
+    const auto date = engine.speak(meeting, "eleanor", 1.f, kitten::ReadingProfile::adaptive, {}, {meeting.find("29")});
+    require(date.words.size() == 3 && date.words[0].text == "2024-**02**-29" && date.words[0].source == "generated" &&
+                date.words[0].begin_byte == meeting.find("2024") && date.words[0].end_byte == meeting.find(']') &&
+                date.words[0].begin_sample < date.words[0].end_sample &&
+                date.words[0].end_sample <= date.words[1].begin_sample,
+            "Unexpected date selection");
 #endif
     const auto document = article + article + article;
     auto spoken = engine.speak(document);
