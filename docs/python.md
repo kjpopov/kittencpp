@@ -12,7 +12,7 @@ After a successful build, set `wheel` to the printed path, or use the exact path
 
 ```sh
 # Replace the example build directory with the one in your “Verified wheel” line.
-wheel=build-check/dist/build-a1b2c3d4/kittencpp-0.1.0-py3-none-macosx_14_0_arm64.whl
+wheel=build-check/dist/build-a1b2c3d4/kittencpp-0.1.1-py3-none-macosx_14_0_arm64.whl
 uv venv --python 3.12 build-check/venv
 uv pip install --offline --no-deps --python build-check/venv/bin/python "$wheel"
 ```
