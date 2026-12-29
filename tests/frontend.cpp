@@ -199,6 +199,22 @@ int main(int argc, char** argv) try {
         tokens("see https://example.org/a?x=1&amp;y=2 here") != tokens("see here"))
         throw std::runtime_error("Unexpected entity decoding");
 #ifdef KITTEN_TEST_GRAMMAR
+    for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
+             {"Walk 1.5–2 km.", "Walk one point five to two kilometers."},
+             {"Wait 250ms.", "Wait two hundred and fifty milliseconds."},
+             {"1 mm, 2cm, 1 m", "one millimeter, two centimeters, one meter"},
+             {"0.5–1 mg, 2 g", "zero point five to one milligram, two grams"},
+             {"1.0 kg, 1 l, 1 ms", "one point zero kilograms, one liter, one millisecond"},
+             {"1-3kg", "one to three kilograms"},
+             {"1 L, 2mL, 0 ml", "one liter, two milliliters, zero milliliters"},
+             {"1,200 - 1500 m", "one thousand two hundred to one thousand five hundred meters"},
+             {"**1.5**&ndash;2&nbsp;km", "one point five to two kilometers"},
+             {"2&#160;-&nbsp;3.50 cm", "two to three point five zero centimeters"}})
+        if (tokens(written) != tokens(spoken))
+            throw std::runtime_error("Unexpected measurement: " + std::string(written));
+    for (const auto text : {"v1.2km", "1.5 km/h", "3 gHz", "2 MB", "5 km2", "3 mmHg", "2 cm.5", "01 cm"})
+        if (tokens(text) != tokens("`" + std::string(text) + "`"))
+            throw std::runtime_error("Partial measurement match: " + std::string(text));
     if (tokens("Pay **$12.50** at [5:45 pm](https://example.org/$99) for 3.5 kg!") !=
             tokens("Pay twelve dollars fifty cents at five forty five PM for three point five kilograms!") ||
         tokens("Café: $**1.01**, &euro;2 and £0.50.") !=
@@ -220,6 +236,17 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("Unexpected currency magnitude");
     if (tokens("`$12.50` $1.234 $2beta 3 kgx 3\nkg") != tokens("12.50 1.234 2beta 3 kgx three kg"))
         throw std::runtime_error("Unexpected English phrase match");
+    constexpr std::string_view longest = "777,777,777.777777\u00a0–\u00a0888,888,888.888888\u00a0ms";
+    const auto ranges_doc = std::string(longest) + ". " + std::string(longest) + ".";
+    size_t ranges_seen = 0;
+    kitten::encode(ranges_doc, lexicon.get(), vocab.get(), grammar, [&](const kitten::Tokens& chunk) {
+        if (chunk.ids.size() > 512 || chunk.spans.size() != 1 ||
+            chunk.spans.front().begin_byte != ranges_seen * (longest.size() + 2) ||
+            chunk.spans.front().end_byte != chunk.spans.front().begin_byte + longest.size())
+            throw std::runtime_error("Split measurement across chunks");
+        ++ranges_seen;
+    });
+    if (ranges_seen != 2) throw std::runtime_error("Expected two full measurement ranges");
     constexpr std::string_view amount = "$**999,999,999.99**";
     const auto prices = std::string(amount) + " " + std::string(amount) + " " + std::string(amount);
     size_t price_chunks = 0, prices_seen = 0;
@@ -282,6 +309,11 @@ int main(int argc, char** argv) try {
     for (size_t i = price.find('$'); i < price.find("**]"); ++i)
         start_at(price, {i}, "$12.50", "twelve dollars fifty cents now.");
     start_at(price, {price.find("50"), ResumeBoundary::sentence}, "Pay", "Pay twelve dollars fifty cents now.");
+    constexpr std::string_view distance = "Café. Walk [**1.5**&ndash;2&nbsp;km](url) today.";
+    for (size_t i = distance.find('1'); i < distance.find(']'); ++i)
+        start_at(distance, {i}, "1.5**&ndash;2&nbsp;km", "one point five to two kilometers today.");
+    start_at(distance, {distance.find("km"), ResumeBoundary::sentence}, "Walk",
+             "Walk one point five to two kilometers today.");
 #endif
     // A selected sentence can begin many chunks before the requested byte.
     const auto long_doc = "Earlier. " + text.substr(text.find("word ")) + " Next. Last.";

@@ -53,6 +53,8 @@ int main(int argc, char** argv) try {
 #ifdef KITTEN_TEST_GRAMMAR
     article += "\n**$12.50**, [5:45 pm](https://example.org/$80) for 3.5 kg. &#36;1&period;01. €3&nbsp;billion.\n";
     expected.insert(expected.end(), {"$12.50", "5:45 pm", "for", "3.5 kg", "&#36;1&period;01", "€3&nbsp;billion"});
+    article += "Walk [**1.5**–2&nbsp;km](url). Wait 250ms.\n";
+    expected.insert(expected.end(), {"Walk", "1.5**–2&nbsp;km", "Wait", "250ms"});
 #endif
     const auto document = article + article + article;
     auto spoken = engine.speak(document);
