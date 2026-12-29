@@ -53,8 +53,26 @@ int main(int argc, char** argv) try {
 #ifdef KITTEN_TEST_GRAMMAR
     article += "\n**$12.50**, [5:45 pm](https://example.org/$80) for 3.5 kg. &#36;1&period;01. €3&nbsp;billion.\n";
     expected.insert(expected.end(), {"$12.50", "5:45 pm", "for", "3.5 kg", "&#36;1&period;01", "€3&nbsp;billion"});
-    article += "Walk [**1.5**–2&nbsp;km](url). Wait 250ms.\n";
-    expected.insert(expected.end(), {"Walk", "1.5**–2&nbsp;km", "Wait", "250ms"});
+    // Use a single chunk here. Leading silence trimmed at later joins can vary between recordings.
+    constexpr std::string_view measures = "Walk [**1.5**–2&nbsp;km](url). Wait 250ms.";
+    const auto walk = engine.speak(measures, "eleanor", 1.f, kitten::ReadingProfile::narration);
+    require(walk.words.size() == 4 && walk.words[1].text == "1.5**–2&nbsp;km" && walk.words[3].text == "250ms",
+            "Unexpected measurement ranges");
+    size_t measured = 0;
+    engine.stream(
+        measures, "eleanor", 1.f,
+        [&](kitten::Speech&& chunk) {
+            require(chunk.samples.size() == walk.samples.size(), "Unexpected measurement audio length");
+            for (const auto& w : chunk.words) {
+                const auto& word = walk.words.at(measured++);
+                require(w.begin_byte == word.begin_byte && w.end_byte == word.end_byte &&
+                            w.begin_sample == word.begin_sample && w.end_sample == word.end_sample &&
+                            w.begin_sample < w.end_sample && w.end_sample <= chunk.samples.size(),
+                        "Measurement timing mismatch");
+            }
+        },
+        kitten::ReadingProfile::narration);
+    require(measured == walk.words.size(), "Missing streamed measurement");
 #endif
     const auto document = article + article + article;
     auto spoken = engine.speak(document);
