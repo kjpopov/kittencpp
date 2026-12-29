@@ -266,22 +266,56 @@ struct Unit {
 };
 
 #ifdef KITTEN_GRAMMAR
+// Group whole digits so the grammar reads 1200 as a quantity, not a year.
+std::string grouped(std::string value) {
+    if (value.find(',') == value.npos) {
+        auto digits = value.substr(0, value.find('.')).size();
+        while (digits > 3) {
+            digits -= 3;
+            value.insert(digits, 1, ',');
+        }
+    }
+    return value;
+}
+
+std::string measurement(const Grammar& grammar, const std::cmatch& match) {
+    static constexpr std::pair<string_view, string_view> units[] = {
+        {"mm", "millimeter"}, {"cm", "centimeter"}, {"m", "meter"},     {"km", "kilometer"},
+        {"mg", "milligram"},  {"g", "gram"},        {"kg", "kilogram"}, {"ms", "millisecond"},
+        {"ml", "milliliter"}, {"mL", "milliliter"}, {"l", "liter"},     {"L", "liter"}};
+    const auto suffix = match[3].str();
+    for (const auto& [symbol, name] : units) {
+        if (symbol != suffix) continue;
+        const auto last = match[2].str();
+        std::string spoken;
+        if (match[1].matched) spoken = grammar(grouped(match[1].str())) + " to ";
+        spoken += grammar(grouped(last)) + " ";
+        spoken += name;
+        if (last != "1") spoken += 's';
+        return spoken;
+    }
+    return {};
+}
+
 // The grammar returns text without alignment. Feed it one bounded expression at
 // a time so all expanded words share a source range and stay in the same chunk.
-string_view expression(string_view text, size_t pos) {
+std::cmatch expression(string_view text, size_t pos) {
     const auto rest = text.substr(pos);
     if (!digit(rest.front()) && !rest.starts_with('$') && !rest.starts_with("€") && !rest.starts_with("£")) return {};
     const auto before = text.substr(0, pos);
     if (!before.empty() && " (\"'[{\t:;"sv.find(before.back()) == string_view::npos && !before.ends_with("“") &&
         !before.ends_with("—") && !before.ends_with("–") && !before.ends_with("\u00a0"))
         return {};
+    // Only the measurement branch captures: optional lower endpoint, final value, unit.
+    static const std::string integer = R"((?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8}))";
+    static const std::string quantity = "(" + integer + R"((?:\.[0-9]{1,6})?))";
+    static const std::string space = R"((?: |\xC2\xA0)?)";
     static const std::regex pattern(
-        R"((?:\$|€|£)(?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?)"
-        R"((?:(?: |\xC2\xA0)(?:million|billion|trillion)\b)?|)"
-        R"((?:0?[1-9]|1[0-2]):[0-5][0-9](?: |\xC2\xA0)?(?:am|pm|AM|PM)|)"
-        R"((?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,6})?(?: |\xC2\xA0)?kg)");
+        R"((?:\$|€|£))" + integer + R"((?:\.[0-9]{1,2})?(?:(?: |\xC2\xA0)(?:million|billion|trillion)\b)?)" +
+        R"(|(?:0?[1-9]|1[0-2]):[0-5][0-9])" + space + "(?:am|pm|AM|PM)" + "|(?:" + quantity + space + "(?:-|–)" +
+        space + ")?" + quantity + space + "([a-zA-Z]{1,2})");
     std::cmatch match;
-    const auto prefix = rest.substr(0, 32);
+    const auto prefix = rest.substr(0, 48); // Two 18-byte numbers, en dash, three NBSPs and suffix.
     if (!std::regex_search(prefix.data(), prefix.data() + prefix.size(), match, pattern,
                            std::regex_constants::match_continuous))
         return {};
@@ -291,7 +325,7 @@ string_view expression(string_view text, size_t pos) {
         !after.starts_with("–") && !after.starts_with("”") && !after.starts_with("\u00a0"))
         return {};
     if (after.size() >= 2 && (after.front() == '.' || after.front() == ',') && digit(after[1])) return {};
-    return rest.substr(0, length);
+    return match;
 }
 
 std::string normalize(const kitten_text_processing::Normalizer& grammar, std::string phrase) {
@@ -302,20 +336,13 @@ std::string normalize(const kitten_text_processing::Normalizer& grammar, std::st
     // With a magnitude, read the fraction as a decimal. Normalize the
     // grouped number alone: the grammar misorders the unit for "$1200 million".
     const auto first = phrase.find_first_of("0123456789");
-    auto value = phrase.substr(first, separator - first);
-    if (value.find(',') == value.npos) {
-        auto digits = value.substr(0, value.find('.')).size();
-        while (digits > 3) {
-            digits -= 3;
-            value.insert(digits, 1, ',');
-        }
-    }
+    const auto value = grouped(phrase.substr(first, separator - first));
     const auto unit = phrase.starts_with('$') ? " dollars" : phrase.starts_with("£") ? " pounds" : " euros";
     return grammar.normalize_text(value) + phrase.substr(separator) + unit;
 }
 
-std::string expand(json_object* lexicon, const Grammar& grammar, string_view phrase) {
-    const auto spoken = grammar(phrase);
+std::string expand(json_object* lexicon, const Grammar& grammar, const std::cmatch& match) {
+    const auto spoken = match[3].matched ? measurement(grammar, match) : grammar(match.str());
     std::string result;
     string_view rest(spoken);
     while (!rest.empty()) {
@@ -380,7 +407,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 if (auto phrase = expression(s, i); !phrase.empty()) {
                     if (auto phones = expand(lexicon, grammar, phrase); !phones.empty()) {
                         if (!finish_word()) return;
-                        i += phrase.size();
+                        i += static_cast<size_t>(phrase.length());
                         if (!emit(Unit{run.start(start), run.end(i), std::move(phones)})) return;
                         continue;
                     }
