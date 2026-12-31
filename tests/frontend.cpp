@@ -45,6 +45,20 @@ int main(int argc, char** argv) try {
             if (!found) throw std::runtime_error("Missing word: " + std::string(word));
         }
     };
+    reading("Ask Dr. Rivera.", "Dr.", "dˈɑktəɹ", "context");
+    reading("Prof. Chen arrived.", "Prof.", "pɹəfˈɛsəɹ", "context");
+    reading("[Mr.&nbsp;Smith](url)", "Mr.", "mˈɪstəɹ", "context");
+    reading("**Mrs.** Adams", "Mrs.", "mˈɪsᵻz", "context");
+    reading("Ms. Évora", "Ms.", "mˈɪz", "context");
+    reading("Dr. Lee", "Dr.", "lˈi", "user", {{"dr", {"lˈi", "user"}}});
+    if (tokens("Please ask Dr. Rivera and Prof. Chen.") != tokens("Please ask Doctor Rivera and Professor Chen."))
+        throw std::runtime_error("Unexpected pause after a title");
+    for (auto sample :
+         {"Dr.", "Dr. today", "dr. Lee", "DR. Lee", "Dr.Lee", "Dr. 123", "x_Dr. Lee", "Dr. ×", "Dr. ève", "Dr. "}) {
+        const std::string input(sample);
+        if (tokens(input) != tokens("`" + input + "`"))
+            throw std::runtime_error("Unexpected title expansion: " + input);
+    }
     reading("I read a chapter every morning.", "read", "ɹˈid", "context");
     reading("I read every day.", "read", "ɹˈid", "context");
     reading("He read every day.", "read", "ɹˈɛd", "builtin");
@@ -323,6 +337,12 @@ int main(int argc, char** argv) try {
             throw std::runtime_error("Unexpected reading at byte " + std::to_string(resume.byte));
     };
     const auto accent = doc.find("é") + 1;
+    constexpr std::string_view title = "Café. Ask [D**r**&period;&nbsp;Lee](url) now.";
+    for (size_t i = title.find("D*"); i < title.find("&nbsp;"); ++i) start_at(title, {i}, "D**r", "Doctor Lee now.");
+    start_at(title, {title.find("Lee"), ResumeBoundary::sentence}, "Ask", "Ask Doctor Lee now.");
+    start_at(title, {title.find("Lee")}, "Lee", "Lee now.");
+    start_at("Old Dr.\n\nLee", {9, ResumeBoundary::sentence}, "Lee", "Lee");
+    start_at("Old `Dr. Lee`", {9, ResumeBoundary::sentence}, "Lee", "Lee");
     start_at(doc, {accent}, "ca**fé", "cafe and cafe. Last line.");
     start_at(doc, {doc.find("**")}, "ca**fé", "cafe and cafe. Last line.");
     start_at(doc, {doc.find("acute")}, "caf&", "cafe. Last line.");

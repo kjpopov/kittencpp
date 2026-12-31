@@ -266,6 +266,31 @@ struct Unit {
     std::string key{};
 };
 
+bool phrase_start(string_view before) {
+    return before.empty() || " (\"'[{\t:;"sv.find(before.back()) != string_view::npos || before.ends_with("“") ||
+           before.ends_with("—") || before.ends_with("–") || before.ends_with("\u00a0");
+}
+
+// Only consume the period when a title precedes a capitalized name in the same visible run.
+string_view title_phones(string_view title, string_view after) {
+    if (after.starts_with("\u00a0"))
+        after.remove_prefix(2);
+    else if (after.starts_with(' ') || after.starts_with('\t'))
+        after.remove_prefix(1);
+    else
+        return {};
+    // The two-byte UTF-8 capitals handled by fold(), excluding the multiplication sign.
+    const auto initial = after.substr(0, 2);
+    const bool accented = (initial >= "À" && initial <= "Ö") || (initial >= "Ø" && initial <= "Þ");
+    if (!accented && (after.empty() || after.front() < 'A' || after.front() > 'Z')) return {};
+    if (title == "Dr") return "dˈɑktəɹ";
+    if (title == "Prof") return "pɹəfˈɛsəɹ";
+    if (title == "Mr") return "mˈɪstəɹ";
+    if (title == "Mrs") return "mˈɪsᵻz";
+    if (title == "Ms") return "mˈɪz";
+    return {};
+}
+
 #ifdef KITTEN_GRAMMAR
 // Group whole digits so the grammar reads 1200 as a quantity, not a year.
 std::string grouped(std::string value) {
@@ -315,9 +340,7 @@ std::cmatch expression(string_view text, size_t pos) {
     const auto rest = text.substr(pos);
     if (!digit(rest.front()) && !rest.starts_with('$') && !rest.starts_with("€") && !rest.starts_with("£")) return {};
     const auto before = text.substr(0, pos);
-    if (!before.empty() && " (\"'[{\t:;"sv.find(before.back()) == string_view::npos && !before.ends_with("“") &&
-        !before.ends_with("—") && !before.ends_with("–") && !before.ends_with("\u00a0"))
-        return {};
+    if (!phrase_start(before)) return {};
     // Captures: optional lower endpoint, final value, unit, calendar date, 24-hour clock.
     static const std::string integer = R"((?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8}))";
     static const std::string quantity = "(" + integer + R"((?:\.[0-9]{1,6})?))";
@@ -403,7 +426,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
     std::string word, spelling;
     size_t begin = 0, end = 0;
     bool literal = false;
-    auto finish_word = [&] {
+    auto finish_word = [&](string_view title = {}) {
         if (word.empty()) return true;
         // An apostrophe belongs to the word only if another letter followed it.
         if (word.back() == '\'') {
@@ -411,7 +434,13 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
             spelling.pop_back();
         }
         const auto match = overrides.find(word);
-        auto reading = match == overrides.end() ? resolve(lexicon, word) : match->second;
+        Pronunciation reading;
+        if (match != overrides.end())
+            reading = match->second;
+        else if (!title.empty())
+            reading = {std::string(title), "context"};
+        else
+            reading = resolve(lexicon, word);
         Unit unit{begin, end, std::move(reading.phones)};
         if (!literal) unit.key = word;
         word.clear();
@@ -426,6 +455,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
         // Inline code can consist entirely of unspoken symbols or whitespace.
         if (literal && code_boundary) code_boundary();
         const auto s = run.text();
+        size_t word_start = 0;
         const auto size = s.size();
         for (size_t i = 0; i < size;) {
             check_stop(stop);
@@ -458,7 +488,10 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 if (word.size() + 1 == max_word_size && i + width < size &&
                     run.end(i + width) == run.end(i + width + 1) && !finish_word())
                     return;
-                if (word.empty()) begin = run.start(i);
+                if (word.empty()) {
+                    word_start = i;
+                    begin = run.start(i);
+                }
                 word += ch;
                 spelling += rest.front() >= 'A' && rest.front() <= 'Z' ? rest.front() : ch;
                 i += width;
@@ -471,6 +504,13 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 spelling += ch;
                 i += width;
                 continue;
+            }
+            if (s[i] == '.' && !literal && !word.empty() && phrase_start(s.substr(0, word_start))) {
+                if (auto title = title_phones(s.substr(word_start, i - word_start), rest.substr(1)); !title.empty()) {
+                    end = run.end(++i);
+                    if (!finish_word(title)) return;
+                    continue;
+                }
             }
             if (!finish_word()) return;
             if (digit(s[i])) {

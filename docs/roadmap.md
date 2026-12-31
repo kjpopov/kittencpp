@@ -87,7 +87,8 @@ These results come from local tests and the maintainer’s feedback on the priva
 - [ ] Investigate the slight pause after “to” in Iris’s “The path climbs 1,200-1,500 m.” Compare the range with its spelled-out reading and blind-test “twelve hundred to fifteen hundred meters” across voices. Preserve both values and a single highlight.
 - [x] Read valid ISO calendar dates like `2024-02-29` as one phrase. Keep the full date highlighted when resuming inside it.
 - [x] Read 24-hour times like `14:05` as one phrase. Keep the hour and minutes together when resuming.
-- [ ] Extend coverage to abbreviations, other date and time formats, currencies, additional units and ranges.
+- [x] Expand `Dr.`, `Prof.`, `Mr.`, `Mrs.` and `Ms.` before capitalized names. Keep the period in the title highlight and preserve sentence seeking.
+- [ ] Extend coverage to other abbreviations, date and time formats, currencies, additional units and ranges.
 - [ ] Handle software versions, math and multipliers such as `v1.2.3` and `1.5×` without breaking decimals.
 - [ ] Compare normalized text, phonemes and token IDs with the upstream Mini frontend on a shared corpus. Document deliberate differences.
 - [ ] Compare continuation punctuation, fades and pauses at headings, lists, tables and paragraphs across voices. Verify word timings after each adjustment.
