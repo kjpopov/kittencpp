@@ -272,7 +272,7 @@ bool phrase_start(string_view before) {
 }
 
 // Require an explicit prefix to leave decimals and dotted addresses alone.
-// A final sentence period stays outside the highlight, even at the end of a link.
+// Sentence punctuation stays outside the highlight, even at the end of a link.
 string_view software_version(string_view text) {
     size_t end = 1;
     for (int component = 0; component < 3; ++component) {
@@ -288,7 +288,10 @@ string_view software_version(string_view text) {
             continue;
         }
         if (component == 0) return {};
-        if (after.starts_with('.')) after.remove_prefix(1);
+        if (after.starts_with("...") || after.starts_with("…"))
+            after.remove_prefix(3);
+        else if (after.starts_with('.'))
+            after.remove_prefix(1);
         if (after.empty() || " \t\r\n,;:!?)]}\"'"sv.contains(after.front()) || after.starts_with("—") ||
             after.starts_with("–") || after.starts_with("”") || after.starts_with("’") || after.starts_with("\u00a0"))
             return text.substr(0, end);

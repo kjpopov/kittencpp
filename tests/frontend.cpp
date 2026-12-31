@@ -193,14 +193,16 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("Normalization mismatch");
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Install v1.2.3 and restart.", "Install version one point two point three and restart."},
+             {"Check v1.2… Then v1.2... Next.", "Check version one point two… Then version one point two... Next."},
              {"V3.12", "version three point twelve"},
              {"v0.1.0.", "version zero point one point zero."},
              {"(v10.02.123)", "(version ten point zero two point one hundred twenty three)"},
              {"[v2&period;**10**.4](url)!", "version two point ten point four!"}})
         if (tokens(written) != tokens(spoken))
             throw std::runtime_error("Unexpected software version: " + std::string(written));
-    for (const auto text : {"v1", "v1.", "v.2.3", "v1..3", "v1.2.3.4", "v1.2.3-rc1", "v1.2.3+build", "v1.2.3.txt",
-                            "v1.2beta", "v1.2km", "v1.2%", "libv1.2.3", "v1234567.1", "1.2.3", "127.0.0.1", "3.14"})
+    for (const auto text :
+         {"v1", "v1.", "v.2.3", "v1..3", "v1.2.3.4", "v1.2.3-rc1", "v1.2.3+build", "v1.2.3.txt", "v1.2...txt",
+          "v1.2beta", "v1.2km", "v1.2%", "libv1.2.3", "v1234567.1", "1.2.3", "127.0.0.1", "3.14"})
         if (tokens(text) != tokens("`" + std::string(text) + "`"))
             throw std::runtime_error("Partial or ambiguous version: " + std::string(text));
     if (tokens("`v1.2.3`") == tokens("v1.2.3")) throw std::runtime_error("Expanded version in inline code");
@@ -364,6 +366,8 @@ int main(int argc, char** argv) try {
             throw std::runtime_error("Unexpected reading at byte " + std::to_string(resume.byte));
     };
     const auto accent = doc.find("é") + 1;
+    for (const auto ellipsis : {"v1.2… Next.", "v1.2... Next.", "v1.2&hellip; Next."})
+        start_at(ellipsis, {4}, "Next", "Next.");
     constexpr std::string_view release = "Café. Install [v1&period;**12**.3](url) now. Restart.";
     for (size_t i = release.find("v1"); i < release.find(']'); ++i)
         start_at(release, {i}, "v1&period;**12**.3", "version one point twelve point three now. Restart.");
