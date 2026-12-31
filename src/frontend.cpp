@@ -513,7 +513,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 continue;
             }
             if (!literal && word.empty() && (s[i] == 'v' || s[i] == 'V') &&
-                (phrase_start(s.substr(0, i)) || s.substr(0, i).ends_with("‘"))) {
+                (phrase_start(s.substr(0, i)) || s.substr(0, i).ends_with("‘") || s.substr(0, i).ends_with(','))) {
                 if (const auto version = software_version(rest); !version.empty()) {
                     i += version.size();
                     if (!emit(Unit{run.start(start), run.end(i), version_phones(lexicon, version)})) return;
