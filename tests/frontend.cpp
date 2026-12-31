@@ -194,6 +194,8 @@ int main(int argc, char** argv) try {
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Install v1.2.3 and restart.", "Install version one point two point three and restart."},
              {"v1.2,v3.4", "version one point two, version three point four"},
+             {"v1.2!v3.4", "version one point two! version three point four"},
+             {"v1.2?V3.4", "version one point two? version three point four"},
              {"Check v1.2… Then v1.2... Next.", "Check version one point two… Then version one point two... Next."},
              {"V3.12", "version three point twelve"},
              {"v0.1.0.", "version zero point one point zero."},
@@ -367,7 +369,8 @@ int main(int argc, char** argv) try {
             throw std::runtime_error("Unexpected reading at byte " + std::to_string(resume.byte));
     };
     const auto accent = doc.find("é") + 1;
-    start_at("v1.2,v3.4", {8}, "v3.4", "version three point four");
+    for (const auto pair : {"v1.2,v3.4", "v1.2!v3.4", "v1.2?v3.4"})
+        start_at(pair, {8}, "v3.4", "version three point four");
     for (const auto ellipsis : {"v1.2… Next.", "v1.2... Next.", "v1.2&hellip; Next."})
         start_at(ellipsis, {4}, "Next", "Next.");
     constexpr std::string_view release = "Café. Install [v1&period;**12**.3](url) now. Restart.";
