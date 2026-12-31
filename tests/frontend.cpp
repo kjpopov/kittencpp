@@ -200,6 +200,24 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("Unexpected entity decoding");
 #ifdef KITTEN_TEST_GRAMMAR
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
+             {"Depart at 14:05.", "Depart at fourteen oh five."},
+             {"00:00, 12:00", "midnight, noon"},
+             {"00:30", "zero thirty"},
+             {"01:00", "oh one hundred"},
+             {"[07&#58;09](url)", "seven oh nine"},
+             {"12:34", "twelve thirty four"},
+             {"17:00", "seventeen hundred"},
+             {"23:59!", "twenty three fifty nine!"},
+             {"09:00 AM, 12:05&nbsp;pm", "nine ay em, twelve oh five PM"}})
+        if (tokens(written) != tokens(spoken))
+            throw std::runtime_error("Unexpected clock time: " + std::string(written));
+    for (const auto text : {"24:00", "23:60", "9:05", "10:5", "123:45", "09:123", "14:05:30", "25:01:03", "12:00.5",
+                            "14:05Z", "T14:05", "2024-02-29T14:05", "13:05 PM", "00:05 am", "14:05:30 pm",
+                            "2026-12-31T23:12:15 PM", "13:05  p.m.", "00:05\u00a0AM"})
+        if (tokens(text) != tokens("`" + std::string(text) + "`"))
+            throw std::runtime_error("Partial or invalid time match: " + std::string(text));
+    if (tokens("`14:05`") == tokens("14:05")) throw std::runtime_error("Expanded time inside inline code");
+    for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Meet on 2024-02-29.", "Meet on February twenty ninth twenty twenty four."},
              {"[2000-02-29](url)", "February twenty ninth two thousand"},
              {"(1999-09-09)", "(September ninth nineteen ninety nine)"},
@@ -319,6 +337,10 @@ int main(int argc, char** argv) try {
     start_at("One. Two, three? Four!", {4, ResumeBoundary::sentence}, "Two", "Two, three? Four!");
     start_at("One. Two, three? Four!", {10, ResumeBoundary::sentence}, "Two", "Two, three? Four!");
 #ifdef KITTEN_TEST_GRAMMAR
+    constexpr std::string_view train = "Café. Depart at [14&#58;**05**](url) today.";
+    for (size_t i = train.find("14"); i < train.find("**]"); ++i)
+        start_at(train, {i}, "14&#58;**05", "fourteen oh five today.");
+    start_at(train, {train.find("05"), ResumeBoundary::sentence}, "Depart", "Depart at fourteen oh five today.");
     constexpr std::string_view date = "Café. Meet on [2024-**02**&#45;29](url) at noon.";
     for (size_t i = date.find("2024"); i < date.find(']'); ++i)
         start_at(date, {i}, "2024-**02**&#45;29", "February twenty ninth twenty twenty four at noon.");

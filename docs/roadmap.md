@@ -86,6 +86,7 @@ These results come from local tests and the maintainer’s feedback on the priva
 - [x] Read metric lengths, masses, volumes and milliseconds, including shared-unit ranges such as `1.5–2 km`. Keep one highlight when resuming inside the range.
 - [ ] Investigate the slight pause after “to” in Iris’s “The path climbs 1,200-1,500 m.” Compare the range with its spelled-out reading and blind-test “twelve hundred to fifteen hundred meters” across voices. Preserve both values and a single highlight.
 - [x] Read valid ISO calendar dates like `2024-02-29` as one phrase. Keep the full date highlighted when resuming inside it.
+- [x] Read 24-hour times like `14:05` as one phrase. Keep the hour and minutes together when resuming.
 - [ ] Extend coverage to abbreviations, other date and time formats, currencies, additional units and ranges.
 - [ ] Handle software versions, math and multipliers such as `v1.2.3` and `1.5×` without breaking decimals.
 - [ ] Compare normalized text, phonemes and token IDs with the upstream Mini frontend on a shared corpus. Document deliberate differences.

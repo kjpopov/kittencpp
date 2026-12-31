@@ -80,6 +80,14 @@ int main(int argc, char** argv) try {
                 date.words[0].begin_sample < date.words[0].end_sample &&
                 date.words[0].end_sample <= date.words[1].begin_sample,
             "Unexpected date selection");
+    constexpr std::string_view train = "Café. Depart at [14:**05**](url) today.";
+    const auto departure = engine.speak(train, "otis", 1.f, kitten::ReadingProfile::adaptive, {}, {train.find("05")});
+    require(departure.words.size() == 2 && departure.words[0].text == "14:**05" &&
+                departure.words[0].source == "generated" && departure.words[0].begin_byte == train.find("14") &&
+                departure.words[0].end_byte == train.find("**]") &&
+                departure.words[0].begin_sample < departure.words[0].end_sample &&
+                departure.words[0].end_sample <= departure.words[1].begin_sample,
+            "Unexpected clock time selection");
 #endif
     const auto document = article + article + article;
     auto spoken = engine.speak(document);
