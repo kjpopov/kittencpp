@@ -271,6 +271,44 @@ bool phrase_start(string_view before) {
            before.ends_with("—") || before.ends_with("–") || before.ends_with("\u00a0");
 }
 
+// Require an explicit prefix to leave decimals and dotted addresses alone.
+// A final sentence period stays outside the highlight, even at the end of a link.
+string_view software_version(string_view text) {
+    size_t end = 1;
+    for (int component = 0; component < 3; ++component) {
+        const size_t begin = end;
+        while (end < text.size() && digit(text[end])) {
+            if (end - begin == 6) return {};
+            ++end;
+        }
+        if (end == begin) return {};
+        auto after = text.substr(end);
+        if (after.size() > 1 && after.front() == '.' && digit(after[1])) {
+            ++end;
+            continue;
+        }
+        if (component == 0) return {};
+        if (after.starts_with('.')) after.remove_prefix(1);
+        if (after.empty() || " \t\r\n,;:!?)]}\"'"sv.contains(after.front()) || after.starts_with("—") ||
+            after.starts_with("–") || after.starts_with("”") || after.starts_with("’") || after.starts_with("\u00a0"))
+            return text.substr(0, end);
+        return {};
+    }
+    return {};
+}
+
+std::string version_phones(json_object* lexicon, string_view version) {
+    auto phones = pronounce(lexicon, "version");
+    version.remove_prefix(1);
+    while (true) {
+        const auto dot = version.find('.');
+        phones += " " + number(lexicon, version.substr(0, dot));
+        if (dot == version.npos) return phones;
+        phones += " " + pronounce(lexicon, "point");
+        version.remove_prefix(dot + 1);
+    }
+}
+
 // Only consume the period when a title precedes a capitalized name in the same visible run.
 string_view title_phones(string_view title, string_view after) {
     if (after.starts_with("\u00a0"))
@@ -470,6 +508,14 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 if (!finish_word()) return;
                 i = s.find_first_of(" \t\n<>\"", i);
                 continue;
+            }
+            if (!literal && word.empty() && (s[i] == 'v' || s[i] == 'V') &&
+                (phrase_start(s.substr(0, i)) || s.substr(0, i).ends_with("‘"))) {
+                if (const auto version = software_version(rest); !version.empty()) {
+                    i += version.size();
+                    if (!emit(Unit{run.start(start), run.end(i), version_phones(lexicon, version)})) return;
+                    continue;
+                }
             }
 #ifdef KITTEN_GRAMMAR
             if (grammar && !run.literal) {
