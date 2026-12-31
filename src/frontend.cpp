@@ -318,14 +318,16 @@ std::cmatch expression(string_view text, size_t pos) {
     if (!before.empty() && " (\"'[{\t:;"sv.find(before.back()) == string_view::npos && !before.ends_with("“") &&
         !before.ends_with("—") && !before.ends_with("–") && !before.ends_with("\u00a0"))
         return {};
-    // Captures: optional lower endpoint, final value, unit, or a complete calendar date.
+    // Captures: optional lower endpoint, final value, unit, calendar date, 24-hour clock.
     static const std::string integer = R"((?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,2}|0|[1-9][0-9]{0,8}))";
     static const std::string quantity = "(" + integer + R"((?:\.[0-9]{1,6})?))";
     static const std::string space = R"((?: |\xC2\xA0)?)";
     static const std::regex pattern(
         R"((?:\$|€|£))" + integer + R"((?:\.[0-9]{1,2})?(?:(?: |\xC2\xA0)(?:million|billion|trillion)\b)?)" +
         R"(|(?:0?[1-9]|1[0-2]):[0-5][0-9])" + space + "(?:am|pm|AM|PM)" + "|(?:" + quantity + space + "(?:-|–)" +
-        space + ")?" + quantity + space + "([a-zA-Z]{1,2})" + R"(|([12][0-9]{3}-[0-9]{2}-[0-9]{2}))");
+        space + ")?" + quantity + space + "([a-zA-Z]{1,2})" +
+        R"(|([12][0-9]{3}-[0-9]{2}-[0-9]{2}))"
+        R"(|((?:[01][0-9]|2[0-3]):[0-5][0-9]))");
     std::cmatch match;
     const auto prefix = rest.substr(0, 48); // Two 18-byte numbers, en dash, three NBSPs and suffix.
     if (!std::regex_search(prefix.data(), prefix.data() + prefix.size(), match, pattern,
@@ -338,10 +340,31 @@ std::cmatch expression(string_view text, size_t pos) {
         !after.starts_with("–") && !after.starts_with("”") && !after.starts_with("\u00a0"))
         return {};
     if (after.size() >= 2 && (after.front() == '.' || after.front() == ',') && digit(after[1])) return {};
+    // Don't pick either end of a timestamp with seconds, even with an AM/PM suffix.
+    if (rest.substr(0, length).contains(':') &&
+        ((before.size() >= 2 && before.back() == ':' && digit(before[before.size() - 2])) ||
+         (after.size() >= 2 && after.front() == ':' && digit(after[1]))))
+        return {};
+    if (match[5].matched) {
+        // Keep the basic number reading for invalid or unsupported AM/PM forms.
+        auto suffix = after;
+        while (suffix.starts_with(' ') || suffix.starts_with('\t') || suffix.starts_with("\u00a0"))
+            suffix.remove_prefix(suffix.starts_with("\u00a0") ? 2 : 1);
+        static const std::regex meridiem(R"([aApP]\.?[mM]\b)");
+        if (std::regex_search(suffix.begin(), suffix.end(), meridiem, std::regex_constants::match_continuous))
+            return {};
+    }
     return match;
 }
 
 std::string normalize(const kitten_text_processing::Normalizer& grammar, std::string phrase) {
+    // The grammar would say “seventeen o'clock” for 17:00.
+    if (phrase.size() == 5 && phrase.ends_with(":00")) {
+        if (phrase == "00:00") return "midnight";
+        if (phrase == "12:00") return "noon";
+        if (phrase.front() == '0') return "oh " + grammar.normalize_text(phrase.substr(1, 1)) + " hundred";
+        return grammar.normalize_text(phrase.substr(0, 2)) + " hundred";
+    }
     if (auto space = phrase.find("\u00a0"); space != phrase.npos) phrase.replace(space, 2, 1, ' ');
     const auto separator = phrase.find(' ');
     if (digit(phrase.front()) || separator == phrase.npos) return grammar.normalize_text(phrase);
