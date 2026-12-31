@@ -136,7 +136,7 @@ For streaming, use `engine.stream(document, voice, speed, callback, profile, sto
 A byte inside a word selects its whole timing range, even inside a multibyte character. In whitespace or hidden Markdown, the next spoken word is selected. Choose where to start relative to that word:
 
 - `word` (default): the selected word or normalized expression.
-- `sentence`: rewind to the previous sentence break. The engine uses `.`, `!`, `?`, ellipses, hard line breaks and Markdown block boundaries. Abbreviations can introduce extra breaks.
+- `sentence`: rewind to the previous sentence break. The engine uses `.`, `!`, `?`, ellipses, hard line breaks and Markdown block boundaries. It skips the period in [recognized titles](usage.md#contextual-pronunciation) such as `Dr. Lee`. Other abbreviations can introduce extra breaks.
 - `paragraph`: rewind to the start of the Markdown block, such as a heading, paragraph, list item or table row. Soft and hard line breaks stay within the paragraph.
 
 If there is no next word after a nonzero offset, including at `document.size()`, `speak` returns empty audio and `stream` makes no callbacks. A larger offset throws `std::out_of_range`. Byte zero keeps the usual full-document behavior, including the error for input with no speakable words.

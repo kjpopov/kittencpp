@@ -79,6 +79,10 @@ Each pronunciation must fit in 508 model tokens including spaces and stress mark
 
 ## Contextual pronunciation
 
+In `Ask Dr. Rivera and Prof. Chen.` the reader says “Doctor” and “Professor.” It also recognizes `Mr.` (mister), `Mrs.` (missus) and `Ms.` (miz). Each title includes the period in its highlight. The name has its own highlight, and the period creates no sentence break. The pronunciation source is `context` unless a dictionary overrides the title’s letters, such as `dr`.
+
+Use the capitalization shown and a single space, nonbreaking space or tab before a capitalized name. The title and name must be in the same text run, such as a single link label. Inline code stays literal. This rule uses capitalization as a clue and can misread a street address followed by another sentence, such as “Oak Dr. Next stop…”
+
 The engine uses nearby words to choose between common readings of **read**, **lead** and **wind**. Try both tenses in the same recording:
 
 ```sh

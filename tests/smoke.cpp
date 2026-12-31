@@ -43,6 +43,13 @@ int main(int argc, char** argv) try {
         }
         throw std::runtime_error("Unexpectedly accepted: " + bad);
     }
+    constexpr std::string_view title = "Earlier. Ask **Dr.** Rivera.";
+    const auto doctor = engine.speak(title, "otis", 1.f, kitten::ReadingProfile::adaptive, {}, {title.find(".**")});
+    require(doctor.words.size() == 2 && doctor.words[0].text == "Dr." && doctor.words[0].source == "context" &&
+                doctor.words[0].begin_byte == title.find("Dr.") && doctor.words[0].end_byte == title.find(".**") + 1 &&
+                doctor.words[0].begin_sample < doctor.words[0].end_sample &&
+                doctor.words[0].end_sample <= doctor.words[1].begin_sample && doctor.words[1].text == "Rivera",
+            "Unexpected title selection");
     std::string article =
         "# Englishonly — ca**fé** ✅\n\n[Hel**lo**](https://example.org) **world** `abcxyzzy` 65%\n\n"
         "```cpp\nignored\n```\n\nIt’s nice. &#65; caf&eacute; &amp; 6&#53;&period;5&percnt; `& hello;`\n";
