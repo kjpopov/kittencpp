@@ -46,6 +46,7 @@ int main(int argc, char** argv) try {
         }
     };
     reading("Ask Dr. Rivera.", "Dr.", "dˈɑktəɹ", "context");
+    reading("Ask ‘Dr. Rivera’.", "Dr.", "dˈɑktəɹ", "context");
     reading("Prof. Chen arrived.", "Prof.", "pɹəfˈɛsəɹ", "context");
     reading("[Mr.&nbsp;Smith](url)", "Mr.", "mˈɪstəɹ", "context");
     reading("**Mrs.** Adams", "Mrs.", "mˈɪsᵻz", "context");
@@ -53,8 +54,8 @@ int main(int argc, char** argv) try {
     reading("Dr. Lee", "Dr.", "lˈi", "user", {{"dr", {"lˈi", "user"}}});
     if (tokens("Please ask Dr. Rivera and Prof. Chen.") != tokens("Please ask Doctor Rivera and Professor Chen."))
         throw std::runtime_error("Unexpected pause after a title");
-    for (auto sample :
-         {"Dr.", "Dr. today", "dr. Lee", "DR. Lee", "Dr.Lee", "Dr. 123", "x_Dr. Lee", "Dr. ×", "Dr. ève", "Dr. "}) {
+    for (auto sample : {"Dr.", "Dr. today", "dr. Lee", "DR. Lee", "Dr.Lee", "Dr. 123", "x_Dr. Lee", "Dr. ×", "Dr. Æ",
+                        "Dr. Þ", "Dr. ève", "Dr. "}) {
         const std::string input(sample);
         if (tokens(input) != tokens("`" + input + "`"))
             throw std::runtime_error("Unexpected title expansion: " + input);
@@ -341,6 +342,8 @@ int main(int argc, char** argv) try {
     for (size_t i = title.find("D*"); i < title.find("&nbsp;"); ++i) start_at(title, {i}, "D**r", "Doctor Lee now.");
     start_at(title, {title.find("Lee"), ResumeBoundary::sentence}, "Ask", "Ask Doctor Lee now.");
     start_at(title, {title.find("Lee")}, "Lee", "Lee now.");
+    constexpr std::string_view quoted = "Ask ‘Dr. Rivera’.";
+    start_at(quoted, {quoted.find("Rivera"), ResumeBoundary::sentence}, "Ask", "Ask Doctor Rivera.");
     start_at("Old Dr.\n\nLee", {9, ResumeBoundary::sentence}, "Lee", "Lee");
     start_at("Old `Dr. Lee`", {9, ResumeBoundary::sentence}, "Lee", "Lee");
     start_at(doc, {accent}, "ca**fé", "cafe and cafe. Last line.");

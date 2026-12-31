@@ -279,10 +279,13 @@ string_view title_phones(string_view title, string_view after) {
         after.remove_prefix(1);
     else
         return {};
-    // The two-byte UTF-8 capitals handled by fold(), excluding the multiplication sign.
-    const auto initial = after.substr(0, 2);
-    const bool accented = (initial >= "À" && initial <= "Ö") || (initial >= "Ø" && initial <= "Þ");
-    if (!accented && (after.empty() || after.front() < 'A' || after.front() > 'Z')) return {};
+    if (after.empty()) return {};
+    // Only initials that start a speakable word can introduce a name.
+    if (after.front() < 'A' || after.front() > 'Z') {
+        size_t width;
+        const auto initial = after.substr(0, 2);
+        if (initial < "À" || initial > "Þ" || fold(after, width) < 'a') return {};
+    }
     if (title == "Dr") return "dˈɑktəɹ";
     if (title == "Prof") return "pɹəfˈɛsəɹ";
     if (title == "Mr") return "mˈɪstəɹ";
@@ -505,8 +508,10 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 i += width;
                 continue;
             }
-            if (s[i] == '.' && !literal && !word.empty() && phrase_start(s.substr(0, word_start))) {
-                if (auto title = title_phones(s.substr(word_start, i - word_start), rest.substr(1)); !title.empty()) {
+            if (s[i] == '.' && !literal && !word.empty()) {
+                const auto before = s.substr(0, word_start);
+                if (auto title = title_phones(s.substr(word_start, i - word_start), rest.substr(1));
+                    !title.empty() && (phrase_start(before) || before.ends_with("‘"))) {
                     end = run.end(++i);
                     if (!finish_word(title)) return;
                     continue;
