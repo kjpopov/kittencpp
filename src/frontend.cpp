@@ -285,26 +285,47 @@ bool prose_end(string_view after) {
            after.starts_with("–") || after.starts_with("”") || after.starts_with("’") || after.starts_with("\u00a0");
 }
 
+// Look across visible slices (e.g. 2x [3](url)), stopping at Markdown pauses.
+// Decode only the references we reach, without building another source map.
+bool numeric_operand(string_view after, string_view source, std::span<const Slice> remaining) {
+    std::string entity;
+    const auto advance = [&](bool skip_space) {
+        for (;;) {
+            if (skip_space) {
+                while (!after.empty() && (" \t\r\n"sv.contains(after.front()) || after.starts_with("\u00a0")))
+                    after.remove_prefix(after.starts_with("\u00a0") ? 2 : 1);
+            }
+            if (!after.empty() || remaining.empty()) return;
+            const auto& slice = remaining.front();
+            after = source.substr(slice.begin, slice.size);
+            if (slice.entity) {
+                entity = decode_entity(after);
+                after = entity;
+            }
+            remaining = slice.pause ? std::span<const Slice>{} : remaining.subspan(1);
+        }
+    };
+    advance(true);
+    if (after.starts_with('+') || after.starts_with('-'))
+        after.remove_prefix(1);
+    else if (after.starts_with("−"))
+        after.remove_prefix(3);
+    advance(true);
+    if (after.starts_with('.')) {
+        after.remove_prefix(1);
+        advance(false);
+    }
+    return !after.empty() && digit(after.front());
+}
+
 // Keep both operands and the operator separate in expressions such as 2×3 or 2x 3.
-size_t multiplier_suffix(string_view before, string_view after) {
+size_t multiplier_suffix(string_view before, string_view after, string_view source, std::span<const Slice> remaining) {
     const size_t width = after.starts_with('x') ? 1 : after.starts_with("×") ? 2 : 0;
     if (!width || !prose_start(before)) return 0;
     // Avoid consuming just the tail of a grouped number or clock time.
     if (before.size() >= 2 && ",:"sv.contains(before.back()) && digit(before[before.size() - 2])) return 0;
     after.remove_prefix(width);
-    if (!prose_end(after)) return 0;
-    const auto skip_space = [&after] {
-        while (!after.empty() && (" \t\r\n"sv.contains(after.front()) || after.starts_with("\u00a0")))
-            after.remove_prefix(after.starts_with("\u00a0") ? 2 : 1);
-    };
-    skip_space();
-    if (after.starts_with('+') || after.starts_with('-'))
-        after.remove_prefix(1);
-    else if (after.starts_with("−"))
-        after.remove_prefix(3);
-    skip_space();
-    if (after.starts_with('.')) after.remove_prefix(1);
-    return !after.empty() && digit(after.front()) ? 0 : width;
+    return prose_end(after) && !numeric_operand(after, source, remaining) ? width : 0;
 }
 
 // Require an explicit prefix to leave decimals and dotted addresses alone.
@@ -611,7 +632,8 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                     phones += " " + pronounce(lexicon, "percent");
                     ++i;
                 } else if (!literal) {
-                    if (const auto suffix = multiplier_suffix(s.substr(0, start), s.substr(i))) {
+                    const auto following = run.pause ? std::span<const Slice>{} : remaining;
+                    if (const auto suffix = multiplier_suffix(s.substr(0, start), s.substr(i), text, following)) {
                         phones += " " + pronounce(lexicon, "times");
                         i += suffix;
                     }

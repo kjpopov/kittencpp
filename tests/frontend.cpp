@@ -412,6 +412,11 @@ int main(int argc, char** argv) try {
     start_at("2&times;&#10;3", {3}, "&times;", "times three");
     start_at("2&times;&#13;3", {3}, "&times;", "times three");
     start_at("2x&#13;&#10;+&nbsp;3", {1}, "x", "x plus three");
+    start_at("2x [3](url)", {1}, "x", "x three");
+    start_at("[2×](url) 3", {2}, "×", "times three");
+    start_at("2x [&plus;](url) [&#51;](url)", {1}, "x", "x plus three");
+    start_at("2x [speed](3)", {1}, "2x", "two times speed");
+    start_at("2x\n\n[3](url)", {1}, "2x", "two times. three");
     for (const auto pair : {"v1.2,v3.4", "v1.2!v3.4", "v1.2?v3.4"})
         start_at(pair, {8}, "v3.4", "version three point four");
     for (const auto ellipsis : {"v1.2… Next.", "v1.2... Next.", "v1.2&hellip; Next."})
