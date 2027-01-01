@@ -293,12 +293,16 @@ size_t multiplier_suffix(string_view before, string_view after) {
     if (before.size() >= 2 && ",:"sv.contains(before.back()) && digit(before[before.size() - 2])) return 0;
     after.remove_prefix(width);
     if (!prose_end(after)) return 0;
-    while (after.starts_with(' ') || after.starts_with('\t') || after.starts_with("\u00a0"))
-        after.remove_prefix(after.starts_with("\u00a0") ? 2 : 1);
+    const auto skip_space = [&after] {
+        while (!after.empty() && (" \t\r\n"sv.contains(after.front()) || after.starts_with("\u00a0")))
+            after.remove_prefix(after.starts_with("\u00a0") ? 2 : 1);
+    };
+    skip_space();
     if (after.starts_with('+') || after.starts_with('-'))
         after.remove_prefix(1);
     else if (after.starts_with("−"))
         after.remove_prefix(3);
+    skip_space();
     if (after.starts_with('.')) after.remove_prefix(1);
     return !after.empty() && digit(after.front()) ? 0 : width;
 }

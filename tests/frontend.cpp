@@ -199,8 +199,9 @@ int main(int argc, char** argv) try {
              {"[**1.5**&times;](url)…", "one point five times…"}})
         if (tokens(written) != tokens(spoken))
             throw std::runtime_error("Unexpected multiplier: " + std::string(written));
-    for (const auto text : {"1.5", "2x3", "2x 3", "2x -3", "2x +3", "2x .5", "2x −0.5", "2 x 3", "2x\t3", "1,200x",
-                            "12:30x", "2X", "2xlarge", "2x.txt", "x2x", "0xFF", "1.2.3x", "v2.5x"})
+    for (const auto text :
+         {"1.5",   "2x3",    "2x 3",   "2x -3", "2x +3",   "2x + 3", "2x - 3", "2x .5", "2x −0.5", "2x − .5", "2 x 3",
+          "2x\t3", "1,200x", "12:30x", "2X",    "2xlarge", "2x.txt", "x2x",    "0xFF",  "1.2.3x",  "v2.5x"})
         if (tokens(text) != tokens("`" + std::string(text) + "`"))
             throw std::runtime_error("Unexpected multiplier expansion: " + std::string(text));
     if (tokens("`1.5x`") == tokens("1.5x")) throw std::runtime_error("Expanded multiplier in inline code");
@@ -408,6 +409,9 @@ int main(int argc, char** argv) try {
     start_at("2×3", {1}, "×", "times three");
     start_at("2× 3", {2}, "×", "times three");
     start_at("2&times;&nbsp;3", {3}, "&times;", "times three");
+    start_at("2&times;&#10;3", {3}, "&times;", "times three");
+    start_at("2&times;&#13;3", {3}, "&times;", "times three");
+    start_at("2x&#13;&#10;+&nbsp;3", {1}, "x", "x plus three");
     for (const auto pair : {"v1.2,v3.4", "v1.2!v3.4", "v1.2?v3.4"})
         start_at(pair, {8}, "v3.4", "version three point four");
     for (const auto ellipsis : {"v1.2… Next.", "v1.2... Next.", "v1.2&hellip; Next."})
