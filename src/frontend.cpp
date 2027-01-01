@@ -424,11 +424,16 @@ std::cmatch expression(string_view text, size_t pos) {
     return match;
 }
 
-std::string normalize(const kitten_text_processing::Normalizer& grammar, std::string phrase) {
+std::string normalize(const kitten_text_processing::Normalizer& grammar, std::string phrase, HourStyle hour_style) {
     // The grammar would say “seventeen o'clock” for 17:00.
     if (phrase.size() == 5 && phrase.ends_with(":00")) {
         if (phrase == "00:00") return "midnight";
         if (phrase == "12:00") return "noon";
+        if (hour_style == HourStyle::am_pm) {
+            // The clock pattern has already checked both hour digits and the 00–23 range.
+            const int hour = (phrase[0] - '0') * 10 + (phrase[1] - '0');
+            return grammar.normalize_text(std::to_string(hour % 12) + (hour < 12 ? ":00 AM" : ":00 PM"));
+        }
         if (phrase.front() == '0') return "oh " + grammar.normalize_text(phrase.substr(1, 1)) + " hundred";
         return grammar.normalize_text(phrase.substr(0, 2)) + " hundred";
     }
@@ -804,15 +809,18 @@ size_t choose_break(std::span<const WordTokens> words, size_t total, Budget budg
 }
 } // namespace
 
-Grammar load_grammar([[maybe_unused]] const std::filesystem::path& dir) {
+Grammar load_grammar([[maybe_unused]] const std::filesystem::path& dir, HourStyle hour_style) {
+    if (hour_style != HourStyle::hundreds && hour_style != HourStyle::am_pm)
+        throw std::invalid_argument("Invalid hour style");
 #ifdef KITTEN_GRAMMAR
     const auto data = dir / "share/kitten_text_processing";
     if (std::filesystem::exists(data)) {
-        return [english = kitten_text_processing::Normalizer(data)](string_view phrase) {
-            return normalize(english, std::string(phrase));
+        return [english = kitten_text_processing::Normalizer(data), hour_style](string_view phrase) {
+            return normalize(english, std::string(phrase), hour_style);
         };
     }
 #endif
+    if (hour_style == HourStyle::am_pm) throw std::runtime_error("AM/PM hour style requires the English grammar");
     return {}; // Legacy explicit model directories have only basic number readings.
 }
 

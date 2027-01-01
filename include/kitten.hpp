@@ -40,6 +40,9 @@ struct Speech {
 // Adaptive uses the interactive budget once, then switches to narration.
 enum class ReadingProfile : std::uint8_t { adaptive, interactive, narration };
 
+// Bare HH:00 only. Midnight and noon are independent of this setting.
+enum class HourStyle : std::uint8_t { hundreds, am_pm };
+
 enum class ResumeBoundary : std::uint8_t { word, sentence, paragraph };
 
 // Select the word containing this UTF-8 byte or the next spoken word.
@@ -57,8 +60,10 @@ public:
 class Engine {
 public:
     // Read an optional versioned English pronunciation file once, before synthesis.
-    explicit Engine(const std::filesystem::path& model_dir, const std::filesystem::path& dictionary = {});
-    static Engine with_dictionaries(const std::filesystem::path& model_dir, const Dictionaries& dictionaries);
+    explicit Engine(const std::filesystem::path& model_dir, const std::filesystem::path& dictionary = {},
+                    HourStyle hour_style = HourStyle::hundreds);
+    static Engine with_dictionaries(const std::filesystem::path& model_dir, const Dictionaries& dictionaries,
+                                    HourStyle hour_style = HourStyle::hundreds);
     ~Engine();
     // Sorted voice IDs from the installed English pack. Valid for the engine lifetime.
     const std::vector<std::string>& voice_names() const noexcept;

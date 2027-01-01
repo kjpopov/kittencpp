@@ -34,7 +34,7 @@ class Cancelled(KittenError):
 
 
 class API:
-    def __init__(self, library: c.CDLL):
+    def __init__(self, library: c.CDLL, *, hour_style: str):
         if not isinstance(library, c.CDLL) or isinstance(library, c.PyDLL):
             raise TypeError("Pass a trusted ctypes.CDLL for libkitten_c")
 
@@ -43,6 +43,8 @@ class API:
             try:
                 fn = library["kitten_" + name]
             except AttributeError as exc:
+                if name == "engine_create_with_hour_style":
+                    raise KittenError("AM/PM hour style requires libkitten_c 1.2 or later") from exc
                 raise KittenError("Requires libkitten_c 1.1 or later with ABI 1") from exc
             fn.argtypes, fn.restype = args, result
             return fn
@@ -51,7 +53,15 @@ class API:
             raise KittenError("Expected libkitten_c ABI 1")
         self.sample_rate = bind("sample_rate", c.c_uint32)()
         self.message = bind("status_message", String, Status)
-        self.create = bind("engine_create", Status, String, c.POINTER(Handle))
+        if hour_style == "am-pm":
+            create = bind(
+                "engine_create_with_hour_style", Status, String, c.c_int32, c.POINTER(Handle)
+            )
+            self.create = lambda path, out: create(path, 1, out)  # KITTEN_HOUR_AM_PM
+        elif hour_style == "hundreds":
+            self.create = bind("engine_create", Status, String, c.POINTER(Handle))
+        else:
+            raise ValueError("hour_style must be 'hundreds' or 'am-pm'")
         self.destroy = bind("engine_destroy", None, Handle)
         self.voice_count = bind("engine_voice_count", Size, Handle)
         self.voice_name = bind("engine_voice_name", String, Handle, Size)

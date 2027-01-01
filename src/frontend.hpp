@@ -13,7 +13,7 @@ struct json_object;
 namespace kitten {
 inline constexpr size_t max_word_size = 32;
 using Grammar = std::function<std::string(std::string_view)>;
-Grammar load_grammar(const std::filesystem::path& dir);
+Grammar load_grammar(const std::filesystem::path& dir, HourStyle hour_style = HourStyle::hundreds);
 using G2p = std::function<std::string(std::string_view, const std::stop_token&)>;
 inline constexpr const char* default_g2p = "g2p/english.onnx";
 G2p load_g2p(Ort::Env& env, const std::filesystem::path& dir, const std::optional<std::filesystem::path>& model);

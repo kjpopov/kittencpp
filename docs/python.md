@@ -78,6 +78,8 @@ with Engine(model) as engine:
 - Reuse an engine serially. `close()` is idempotent; concurrent calls, reentry, closing a busy engine or synthesis after closing raise `RuntimeError`. Prefer a `with` block and join workers before leaving it.
 - Invalid values raise `ValueError`, native allocation failures raise `MemoryError`, and library compatibility, model and synthesis failures raise `KittenError`. Catch `Cancelled` before its parent `KittenError`. Callback exceptions stop delivery and propagate back to the caller. A failed stream may already have delivered audio.
 
+To read `17:00` as “five p.m.”, use `Engine(model, hour_style='am-pm')` with bindings built from this checkout. The [whole-hour style](usage.md#english-grammar) applies to both `speak` and `stream` and keeps a single highlight for the original time. The default is `'hundreds'`. The AM/PM option requires the English grammar and `libkitten_c` 1.2 or later. The published v0.1.1 wheel predates this option.
+
 ## Supply your own library
 
 For a source checkout, `./check.sh release` builds the library and `uv pip install ./python` installs the Python bindings alone. Pass a trusted [libkitten_c](c-api.md) 1.1 or later with ABI 1 by absolute path. `library=` also overrides the platform wheel's bundled library.

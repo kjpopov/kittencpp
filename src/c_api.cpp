@@ -73,11 +73,17 @@ const char* kitten_status_message(kitten_status status) {
 }
 
 kitten_status kitten_engine_create(const char* model_dir, kitten_engine** out) {
+    return kitten_engine_create_with_hour_style(model_dir, KITTEN_HOUR_HUNDREDS, out);
+}
+
+kitten_status kitten_engine_create_with_hour_style(const char* model_dir, int32_t hour_style, kitten_engine** out) {
     if (!out) return KITTEN_INVALID_ARGUMENT;
     *out = nullptr;
     if (!model_dir || !*model_dir || !valid_text(model_dir)) return KITTEN_INVALID_ARGUMENT;
+    if (hour_style != KITTEN_HOUR_HUNDREDS && hour_style != KITTEN_HOUR_AM_PM) return KITTEN_INVALID_ARGUMENT;
+    const auto style = hour_style == KITTEN_HOUR_AM_PM ? kitten::HourStyle::am_pm : kitten::HourStyle::hundreds;
     try {
-        *out = new kitten_engine{kitten::Engine(model_dir)};
+        *out = new kitten_engine{kitten::Engine(model_dir, {}, style)};
         return KITTEN_OK;
     } catch (const std::bad_alloc&) {
         return KITTEN_OUT_OF_MEMORY;

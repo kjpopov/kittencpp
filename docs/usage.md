@@ -129,7 +129,20 @@ Pay **$12.50** at [5:45 pm](https://example.org) for 3.5 kg.
 
 You'll hear “Pay twelve dollars fifty cents at five forty five PM for three point five kilograms.” Each expression gets one timing row spanning the full spoken phrase. The byte range covers the original expression, including any internal emphasis markers or character references.
 
-Use `am`/`pm` or `AM`/`PM` for 12-hour times. For a 24-hour clock, use two digits each for hours and minutes (`00:00` through `23:59`). For example, `14:05` reads “fourteen oh five,” `07:00` reads “oh seven hundred,” and `17:00` reads “seventeen hundred.” `00:00` and `12:00` read “midnight” and “noon.” Selecting either part highlights the entire time. Times with seconds, single-digit hours without AM/PM, and invalid times keep their basic number readings.
+Use `am`/`pm` or `AM`/`PM` for 12-hour times. For a 24-hour clock, use two digits each for hours and minutes (`00:00` through `23:59`). Selecting either part highlights the entire time. Times with seconds, single-digit hours without AM/PM, and invalid times keep their basic number readings.
+
+Choose how bare whole hours sound with `--hour-style` before the input:
+
+```sh
+./build-check/release/kittencpp build-check/model otis build-check/train.wav --hour-style am-pm 'Depart at 14:05 and arrive at 17:00.'
+```
+
+| Style | `07:00` | `17:00` |
+| --- | --- | --- |
+| `hundreds` (default) | oh seven hundred | seventeen hundred |
+| `am-pm` | seven a.m. | five p.m. |
+
+Both styles keep “midnight” for `00:00`, “noon” for `12:00`, and “fourteen oh five” for `14:05`. Explicit AM/PM times keep their own reading. Selecting `am-pm` requires the English grammar; the CLI reports an error if it is unavailable.
 
 Use `YYYY-MM-DD` for calendar dates from 1000 through 2999. For example, `2024-02-29` reads “February twenty ninth twenty twenty four.” Selecting any digit resumes at the start of the date. Invalid dates such as `2023-02-29` and ambiguous formats such as `02/03/2024` keep their basic number readings.
 

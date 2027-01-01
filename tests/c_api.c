@@ -20,6 +20,16 @@ int main(int argc, char** argv) {
     kitten_engine_destroy(NULL);
     kitten_speech_destroy(NULL);
     kitten_engine* engine = NULL;
+    CHECK(kitten_engine_create_with_hour_style(argv[1], KITTEN_HOUR_AM_PM, NULL) == KITTEN_INVALID_ARGUMENT);
+    CHECK(kitten_engine_create_with_hour_style(argv[1], -1, &engine) == KITTEN_INVALID_ARGUMENT && !engine);
+    CHECK(kitten_engine_create_with_hour_style(argv[1], KITTEN_HOUR_HUNDREDS, &engine) == KITTEN_OK && engine);
+    kitten_engine_destroy(engine);
+#ifdef KITTEN_TEST_GRAMMAR
+    CHECK(kitten_engine_create_with_hour_style(argv[1], KITTEN_HOUR_AM_PM, &engine) == KITTEN_OK && engine);
+    kitten_engine_destroy(engine);
+#else
+    CHECK(kitten_engine_create_with_hour_style(argv[1], KITTEN_HOUR_AM_PM, &engine) == KITTEN_MODEL_ERROR && !engine);
+#endif
     CHECK(kitten_engine_create(argv[1], NULL) == KITTEN_INVALID_ARGUMENT);
     CHECK(kitten_engine_create(NULL, &engine) == KITTEN_INVALID_ARGUMENT);
     CHECK(kitten_engine_create("", &engine) == KITTEN_INVALID_ARGUMENT);
