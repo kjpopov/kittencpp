@@ -81,7 +81,7 @@ public:
 int main(int argc, char** argv) try {
     auto usage = [] {
         std::cerr << "Usage: kittencpp MODEL_DIR|@mini[:/absolute/path] VOICE OUTPUT.wav [--profile "
-                     "adaptive|interactive|narration] "
+                     "adaptive|interactive|narration] [--hour-style hundreds|am-pm] "
                      "[--no-g2p | --g2p-model FILE] [--application-dictionary FILE] [--dictionary FILE] [--pack "
                      "FILE]... [--sources] "
                      "('Text to speak.' | --file INPUT.md | -)\n";
@@ -90,6 +90,7 @@ int main(int argc, char** argv) try {
     int input = 4;
     auto profile = kitten::ReadingProfile::adaptive;
     bool profile_selected = false;
+    std::optional<kitten::HourStyle> hour_style;
     kitten::Dictionaries dictionaries;
     bool sources = false;
     while (input < argc) {
@@ -112,13 +113,21 @@ int main(int argc, char** argv) try {
             ++input;
             continue;
         }
-        if (option != "--profile" && option != "--dictionary" && option != "--application-dictionary" &&
-            option != "--pack")
+        if (option != "--profile" && option != "--hour-style" && option != "--dictionary" &&
+            option != "--application-dictionary" && option != "--pack")
             break;
         if (argc < input + 3) return usage();
         const std::string_view value(argv[input + 1]);
         if (value.empty()) return usage();
-        if (option == "--pack") {
+        if (option == "--hour-style") {
+            if (hour_style) return usage();
+            if (value == "am-pm")
+                hour_style = kitten::HourStyle::am_pm;
+            else if (value == "hundreds")
+                hour_style = kitten::HourStyle::hundreds;
+            else
+                return usage();
+        } else if (option == "--pack") {
             dictionaries.packs.emplace_back(value);
         } else if (option != "--profile") {
             auto& dictionary = option == "--dictionary" ? dictionaries.user : dictionaries.application;
@@ -171,7 +180,8 @@ int main(int argc, char** argv) try {
     Wave wav(argv[3]);
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
-    auto engine = kitten::Engine::with_dictionaries(argv[1], dictionaries);
+    auto engine =
+        kitten::Engine::with_dictionaries(argv[1], dictionaries, hour_style.value_or(kitten::HourStyle::hundreds));
     auto ready = clock::now();
     size_t samples = 0, chunks = 0;
     engine.stream(

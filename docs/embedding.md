@@ -35,6 +35,8 @@ for (const auto& word : speech.words) {
 
 `speak` assembles the whole recording in memory. Each word has a byte range in the original UTF-8 document and a sample range in the complete recording. Both ranges exclude their end. See [word timings](usage.md#word-timings) for Markdown examples.
 
+To read `17:00` as “five p.m.”, construct `kitten::Engine engine("build-check/model", {}, kitten::HourStyle::am_pm);`. The same optional third argument works with `Engine::with_dictionaries`. The [whole-hour style](usage.md#english-grammar) applies to both `speak` and `stream` for that engine. It defaults to `HourStyle::hundreds`. Requesting `am_pm` without the English grammar throws at construction.
+
 ## Override pronunciations
 
 Pass the path to a [version 1 dictionary](usage.md#pronunciation-dictionaries) when constructing the engine:

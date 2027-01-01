@@ -16,12 +16,13 @@ int main(int argc, char** argv) try {
     };
     auto lexicon = load("g2p/cmu_misaki_us.json"), vocab = load("vocab.json");
     const auto grammar = kitten::load_grammar(argv[1]);
-    auto tokens = [&](std::string_view text) {
+    auto encode_tokens = [&](std::string_view text, const kitten::Grammar& selected) {
         std::vector<int64_t> ids;
-        kitten::encode(text, lexicon.get(), vocab.get(), grammar,
+        kitten::encode(text, lexicon.get(), vocab.get(), selected,
                        [&](const kitten::Tokens& chunk) { ids.insert(ids.end(), chunk.ids.begin(), chunk.ids.end()); });
         return ids;
     };
+    auto tokens = [&](std::string_view text) { return encode_tokens(text, grammar); };
     // Verify the actual phoneme tokens, including unchanged or ambiguous readings.
     auto reading = [&](std::string_view text, std::string_view word, std::string_view phones, std::string_view source,
                        const kitten::Overrides& custom = {}) {
@@ -245,6 +246,19 @@ int main(int argc, char** argv) try {
         tokens("see https://example.org/a?x=1&amp;y=2 here") != tokens("see here"))
         throw std::runtime_error("Unexpected entity decoding");
 #ifdef KITTEN_TEST_GRAMMAR
+    const auto am_pm = kitten::load_grammar(argv[1], kitten::HourStyle::am_pm);
+    constexpr std::string_view hours[] = {"midnight", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM",  "5:00 AM",
+                                          "6:00 AM",  "7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM",
+                                          "noon",     "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM",  "5:00 PM",
+                                          "6:00 PM",  "7:00 PM", "8:00 PM", "9:00 PM", "10:00 PM", "11:00 PM"};
+    for (size_t hour = 0; hour < std::size(hours); ++hour) {
+        const auto time = (hour < 10 ? "0" : "") + std::to_string(hour) + ":00";
+        if (encode_tokens(time, am_pm) != tokens(hours[hour]))
+            throw std::runtime_error("Unexpected AM/PM reading: " + time);
+    }
+    for (const auto sample : {"14:05", "23:59", "07:00 PM", "12:00 am", "17:00:30", "24:00", "17:00Z", "`07:00`"})
+        if (encode_tokens(sample, am_pm) != tokens(sample))
+            throw std::runtime_error("Hour style changed unrelated input: " + std::string(sample));
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Depart at 14:05.", "Depart at fourteen oh five."},
              {"00:00, 12:00", "midnight, noon"},

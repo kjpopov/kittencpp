@@ -129,8 +129,16 @@ def _bundled_library() -> c.CDLL:
 class Engine:
     """Reusable engine for one call at a time. Use as a context manager or call close()."""
 
-    def __init__(self, model_dir: str | PathLike[str], *, library: c.CDLL | None = None):
-        api = self._api = API(_bundled_library() if library is None else library)
+    def __init__(
+        self,
+        model_dir: str | PathLike[str],
+        *,
+        library: c.CDLL | None = None,
+        hour_style: str = "hundreds",
+    ):
+        api = self._api = API(
+            _bundled_library() if library is None else library, hour_style=hour_style
+        )
         self._lock = Lock()
         self._handle = Handle()
         self._release = weakref.finalize(self, api.destroy, self._handle)

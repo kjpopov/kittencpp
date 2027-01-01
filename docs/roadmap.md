@@ -87,7 +87,7 @@ These results come from local tests and the maintainer’s feedback on the priva
 - [ ] Investigate the slight pause after “to” in Iris’s “The path climbs 1,200-1,500 m.” Compare the range with its spelled-out reading and blind-test “twelve hundred to fifteen hundred meters” across voices. Preserve both values and a single highlight.
 - [x] Read valid ISO calendar dates like `2024-02-29` as one phrase. Keep the full date highlighted when resuming inside it.
 - [x] Read 24-hour times like `14:05` as one phrase. Keep the hour and minutes together when resuming.
-- [ ] Make whole-hour readings configurable: offer “seven a.m.” and “five p.m.” alongside “oh seven hundred” and “seventeen hundred.” Preserve midnight, noon and a single highlight for the original time in both styles.
+- [x] Make whole-hour readings configurable: offer “seven a.m.” and “five p.m.” alongside “oh seven hundred” and “seventeen hundred.” Preserve midnight, noon and a single highlight for the original time in both styles.
 - [x] Expand `Dr.`, `Prof.`, `Mr.`, `Mrs.` and `Ms.` before capitalized names. Keep the period in the title highlight and preserve sentence seeking.
 - [ ] Extend coverage to other abbreviations, date and time formats, currencies, additional units and ranges.
 - [x] Read two- and three-part versions such as `v3.12` and `v1.2.3` as a single selectable phrase without changing decimals.

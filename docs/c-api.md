@@ -47,6 +47,8 @@ cc -std=c11 -Iinclude build-check/hello.c -Lbuild-check/release -lkitten_c \
 
 With the English grammar, `$12.50` occupies bytes `[18, 24)` and gets one sample range for the entire amount. See the [C test](../tests/c_api.c) for reuse, error handling and multi-chunk timings.
 
+Library 1.2 adds `kitten_engine_create_with_hour_style("build-check/model", KITTEN_HOUR_AM_PM, &engine)` to read `17:00` as “five p.m.” This requires the [English grammar](usage.md#english-grammar); a missing grammar returns `KITTEN_MODEL_ERROR`. Use `KITTEN_HOUR_HUNDREDS` or the original `kitten_engine_create` for the default. The choice applies to every recording and stream from that engine. ABI 1 and the existing option layouts are unchanged.
+
 ## Stream from a click
 
 Call `kitten_engine_stream` on a worker. The callback runs synchronously on that same thread. This example starts inside an amount, then prints each highlight on the new playback timeline. Save it as `build-check/stream.c` and use the compile command above with `stream` in place of `hello`.

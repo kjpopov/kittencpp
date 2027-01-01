@@ -133,6 +133,36 @@ class Bindings(unittest.TestCase):
         self.assertIs(caught.exception, failure)
         self.assertEqual(self.engine.speak("Hi", VOICE).words[0].text, "Hi")
 
+    def test_hour_style(self):
+        with self.assertRaises(ValueError):
+            Engine(MODEL, library=LIB, hour_style="unknown")
+        # A basic build has no clock normalization. The bundled grammar has a
+        # single generated word for the entire time.
+        default = self.engine.speak("17:00", VOICE)
+        if len(default.words) != 1:
+            with self.assertRaises(KittenError):
+                Engine(MODEL, library=LIB, hour_style="am-pm")
+            return
+        with Engine(MODEL, library=LIB, hour_style="am-pm") as reader:
+            reference = self.engine.speak("5:00 PM", VOICE)
+            spoken = reader.speak("17:00", VOICE)
+            chunks = []
+            text = "Café. [17&#58;**00**](url)"
+            reader.stream(text, VOICE, chunks.append, resume_byte=text.encode().index(b"58"))
+            self.assertEqual(len(chunks), 1)
+            self.assertEqual(len(chunks[0].words), 1)
+            word = chunks[0].words[0]
+            self.assertEqual(
+                (word.text, word.begin_byte, word.end_byte, word.source),
+                ("17&#58;**00", 8, 19, "generated"),
+            )
+            self.assertEqual(spoken.words, (replace(reference.words[0], text="17:00", end_byte=5),))
+            self.assertEqual(
+                (word.begin_sample, word.end_sample),
+                (spoken.words[0].begin_sample, spoken.words[0].end_sample),
+            )
+            self.assertEqual(self.engine.speak("17:00", VOICE).words, default.words)
+
     def test_source_install_requires_library(self):
         with self.assertRaisesRegex(KittenError, "platform wheel.*library="):
             Engine(MODEL)

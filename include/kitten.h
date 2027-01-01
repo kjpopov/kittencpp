@@ -51,6 +51,11 @@ KITTEN_API const char* kitten_status_message(kitten_status status);
 // thread at a time. Destroy any previous engine before reusing its output
 // variable. This call overwrites *out and sets it to NULL on failure.
 KITTEN_API kitten_status kitten_engine_create(const char* model_dir, kitten_engine** out);
+// Library 1.2+. Same ownership as kitten_engine_create (default: hundreds).
+// AM/PM requires the English grammar. Both styles preserve midnight and noon.
+enum { KITTEN_HOUR_HUNDREDS = 0, KITTEN_HOUR_AM_PM = 1 };
+KITTEN_API kitten_status kitten_engine_create_with_hour_style(const char* model_dir, int32_t hour_style,
+                                                              kitten_engine** out);
 KITTEN_API void kitten_engine_destroy(kitten_engine* engine);
 
 // Alphabetical names borrowed until engine destruction. A NULL engine gives
