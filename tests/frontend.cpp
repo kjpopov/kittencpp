@@ -407,6 +407,14 @@ int main(int argc, char** argv) try {
         start_at(sentence, {begin + factor.size() - 1, ResumeBoundary::sentence}, "Play",
                  "Play at one point five times now.");
     }
+    for (const auto line_break : {"&#10;", "&#13;"}) {
+        const auto version = std::string("Install") + line_break + "v1.2 now.";
+        start_at(version, {version.find('2')}, "v1.2", "version one point two now.");
+        for (const auto speed : {"1.5x", "1.5×"}) {
+            const auto sentence = std::string("Play") + line_break + speed + " speed.";
+            start_at(sentence, {sentence.find(speed) + 3}, speed, "one point five times speed.");
+        }
+    }
     start_at("1.5x... Next.", {4}, "Next", "Next.");
     start_at("`1.5×`", {4}, "×", "times");
     start_at("2×3", {1}, "×", "times three");

@@ -272,7 +272,7 @@ bool phrase_start(string_view before) {
 }
 
 bool prose_start(string_view before) {
-    return phrase_start(before) || before.ends_with("‘") || (!before.empty() && ",!?"sv.contains(before.back()));
+    return phrase_start(before) || before.ends_with("‘") || (!before.empty() && ",!?\r\n"sv.contains(before.back()));
 }
 
 // Leave sentence punctuation outside version and multiplier highlights.
