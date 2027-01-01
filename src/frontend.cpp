@@ -271,8 +271,39 @@ bool phrase_start(string_view before) {
            before.ends_with("—") || before.ends_with("–") || before.ends_with("\u00a0");
 }
 
+bool prose_start(string_view before) {
+    return phrase_start(before) || before.ends_with("‘") || (!before.empty() && ",!?"sv.contains(before.back()));
+}
+
+// Leave sentence punctuation outside version and multiplier highlights.
+bool prose_end(string_view after) {
+    if (after.starts_with("...") || after.starts_with("…"))
+        after.remove_prefix(3);
+    else if (after.starts_with('.'))
+        after.remove_prefix(1);
+    return after.empty() || " \t\r\n,;:!?)]}\"'"sv.contains(after.front()) || after.starts_with("—") ||
+           after.starts_with("–") || after.starts_with("”") || after.starts_with("’") || after.starts_with("\u00a0");
+}
+
+// Keep both operands and the operator separate in expressions such as 2×3 or 2x 3.
+size_t multiplier_suffix(string_view before, string_view after) {
+    const size_t width = after.starts_with('x') ? 1 : after.starts_with("×") ? 2 : 0;
+    if (!width || !prose_start(before)) return 0;
+    // Avoid consuming just the tail of a grouped number or clock time.
+    if (before.size() >= 2 && ",:"sv.contains(before.back()) && digit(before[before.size() - 2])) return 0;
+    after.remove_prefix(width);
+    if (!prose_end(after)) return 0;
+    while (after.starts_with(' ') || after.starts_with('\t') || after.starts_with("\u00a0"))
+        after.remove_prefix(after.starts_with("\u00a0") ? 2 : 1);
+    if (after.starts_with('+') || after.starts_with('-'))
+        after.remove_prefix(1);
+    else if (after.starts_with("−"))
+        after.remove_prefix(3);
+    if (after.starts_with('.')) after.remove_prefix(1);
+    return !after.empty() && digit(after.front()) ? 0 : width;
+}
+
 // Require an explicit prefix to leave decimals and dotted addresses alone.
-// Sentence punctuation stays outside the highlight, even at the end of a link.
 string_view software_version(string_view text) {
     size_t end = 1;
     for (int component = 0; component < 3; ++component) {
@@ -282,19 +313,12 @@ string_view software_version(string_view text) {
             ++end;
         }
         if (end == begin) return {};
-        auto after = text.substr(end);
+        const auto after = text.substr(end);
         if (after.size() > 1 && after.front() == '.' && digit(after[1])) {
             ++end;
             continue;
         }
-        if (component == 0) return {};
-        if (after.starts_with("...") || after.starts_with("…"))
-            after.remove_prefix(3);
-        else if (after.starts_with('.'))
-            after.remove_prefix(1);
-        if (after.empty() || " \t\r\n,;:!?)]}\"'"sv.contains(after.front()) || after.starts_with("—") ||
-            after.starts_with("–") || after.starts_with("”") || after.starts_with("’") || after.starts_with("\u00a0"))
-            return text.substr(0, end);
+        if (component > 0 && prose_end(after)) return text.substr(0, end);
         return {};
     }
     return {};
@@ -517,9 +541,7 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 i = s.find_first_of(" \t\n<>\"", i);
                 continue;
             }
-            if (!literal && word.empty() && (s[i] == 'v' || s[i] == 'V') &&
-                (phrase_start(s.substr(0, i)) || s.substr(0, i).ends_with("‘") ||
-                 (i > 0 && ",!?"sv.contains(s[i - 1])))) {
+            if (!literal && word.empty() && (s[i] == 'v' || s[i] == 'V') && prose_start(s.substr(0, i))) {
                 if (const auto version = software_version(rest); !version.empty()) {
                     i += version.size();
                     if (!emit(Unit{run.start(start), run.end(i), version_phones(lexicon, version)})) return;
@@ -584,6 +606,11 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                 if (i < size && s[i] == '%') {
                     phones += " " + pronounce(lexicon, "percent");
                     ++i;
+                } else if (!literal) {
+                    if (const auto suffix = multiplier_suffix(s.substr(0, start), s.substr(i))) {
+                        phones += " " + pronounce(lexicon, "times");
+                        i += suffix;
+                    }
                 }
                 if (!emit(Unit{run.start(start), run.end(i), std::move(phones)})) return;
                 continue;

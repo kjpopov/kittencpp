@@ -91,7 +91,8 @@ These results come from local tests and the maintainer’s feedback on the priva
 - [x] Expand `Dr.`, `Prof.`, `Mr.`, `Mrs.` and `Ms.` before capitalized names. Keep the period in the title highlight and preserve sentence seeking.
 - [ ] Extend coverage to other abbreviations, date and time formats, currencies, additional units and ranges.
 - [x] Read two- and three-part versions such as `v3.12` and `v1.2.3` as a single selectable phrase without changing decimals.
-- [ ] Extend support for version suffixes, math and multipliers such as `1.5×` without breaking decimals.
+- [x] Read standalone multipliers such as `1.5×` and `1.5x` as one selectable phrase, preserving decimal digits.
+- [ ] Extend support for version suffixes and mathematical expressions without breaking decimals.
 - [ ] Compare normalized text, phonemes and token IDs with the upstream Mini frontend on a shared corpus. Document deliberate differences.
 - [ ] Compare continuation punctuation, fades and pauses at headings, lists, tables and paragraphs across voices. Verify word timings after each adjustment.
 - [ ] Build a small regression corpus for pronunciation, skipped words, long silences and timestamp drift against aligned speech.

@@ -119,6 +119,8 @@ Markdown character references are decoded once. `&#65;` reads as “A” and `ca
 
 In prose, `v1.2.3` reads “version one point two point three” and `V3.12` reads “version three point twelve.” Each version has one highlight. Selecting a dot or any digit resumes at the start of the version. Use a standalone `v` or `V` prefix attached to two or three dot-separated numbers of up to six digits each. Leading zeros are spoken digit by digit. Inline code, bare decimals, and versions with prerelease or build suffixes keep their basic readings.
 
+Write a multiplier as a number followed immediately by `×` or lowercase `x`. Both `1.5×` and `1.5x` read “one point five times” with one highlight. Selecting the suffix resumes at the number. This also works with `1.5&times;`. Inline code and expressions with a second numeric operand, such as `2×3` or `2x 3`, keep their separate readings.
+
 ## English grammar
 
 With the bundled grammar, the default Conan build reads prices prefixed with `$`, `£` or `€`, clock times, ISO calendar dates, and common metric measurements and ranges.
