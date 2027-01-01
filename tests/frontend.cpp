@@ -193,6 +193,22 @@ int main(int argc, char** argv) try {
         tokens("1.5×") != tokens("one point five times"))
         throw std::runtime_error("Normalization mismatch");
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
+             {"Play at 1.5x speed.", "Play at one point five times speed."},
+             {"2x (normal speed)", "two times (normal speed)"},
+             {"2x (3)", "two x three"},
+             {"2× (3)", "two times three"},
+             {"0.75×,2x!3x?4×", "zero point seven five times, two times! three times? four times"},
+             {"‘1.50x’", "‘one point five zero times’"},
+             {"[**1.5**&times;](url)…", "one point five times…"}})
+        if (tokens(written) != tokens(spoken))
+            throw std::runtime_error("Unexpected multiplier: " + std::string(written));
+    for (const auto text :
+         {"1.5",   "2x3",    "2x 3",   "2x -3", "2x +3",   "2x + 3", "2x - 3", "2x .5", "2x −0.5", "2x − .5", "2 x 3",
+          "2x\t3", "1,200x", "12:30x", "2X",    "2xlarge", "2x.txt", "x2x",    "0xFF",  "1.2.3x",  "v2.5x"})
+        if (tokens(text) != tokens("`" + std::string(text) + "`"))
+            throw std::runtime_error("Unexpected multiplier expansion: " + std::string(text));
+    if (tokens("`1.5x`") == tokens("1.5x")) throw std::runtime_error("Expanded multiplier in inline code");
+    for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Install v1.2.3 and restart.", "Install version one point two point three and restart."},
              {"v1.2,v3.4", "version one point two, version three point four"},
              {"v1.2!v3.4", "version one point two! version three point four"},
@@ -383,6 +399,49 @@ int main(int argc, char** argv) try {
             throw std::runtime_error("Unexpected reading at byte " + std::to_string(resume.byte));
     };
     const auto accent = doc.find("é") + 1;
+    for (const std::string_view factor : {"1.5x", "1.5×", "1.5&times;", "1&period;**5**&#215;"}) {
+        const auto sentence = "Café. Play at [" + std::string(factor) + "](url) now.";
+        const auto begin = sentence.find(factor);
+        for (size_t i = begin; i < begin + factor.size(); ++i)
+            start_at(sentence, {i}, factor, "one point five times now.");
+        start_at(sentence, {begin + factor.size() - 1, ResumeBoundary::sentence}, "Play",
+                 "Play at one point five times now.");
+    }
+    for (const auto line_break : {"&#10;", "&#13;"}) {
+        const auto version = std::string("Install") + line_break + "v1.2 now.";
+        start_at(version, {version.find('2')}, "v1.2", "version one point two now.");
+        for (const auto speed : {"1.5x", "1.5×"}) {
+            const auto sentence = std::string("Play") + line_break + speed + " speed.";
+            start_at(sentence, {sentence.find(speed) + 3}, speed, "one point five times speed.");
+        }
+    }
+    start_at("1.5x... Next.", {4}, "Next", "Next.");
+    start_at("`1.5×`", {4}, "×", "times");
+    start_at("2×3", {1}, "×", "times three");
+    start_at("2× 3", {2}, "×", "times three");
+    start_at("2x (3)", {1}, "x", "x three");
+    start_at("2× (3)", {2}, "×", "times three");
+    start_at("2&times; ( [3](url) )", {3}, "&times;", "times three");
+    start_at("2x ( -3 )", {1}, "x", "x -3");
+    start_at("2x -(3)", {1}, "x", "x -(3)");
+    start_at("2x (normal speed)", {1}, "2x", "two times normal speed");
+    start_at("2&times;&nbsp;3", {3}, "&times;", "times three");
+    start_at("2&times;&#10;3", {3}, "&times;", "times three");
+    start_at("2&times;&#13;3", {3}, "&times;", "times three");
+    start_at("2x&#13;&#10;+&nbsp;3", {1}, "x", "x plus three");
+    start_at("2x [3](url)", {1}, "x", "x three");
+    start_at("[2×](url) 3", {2}, "×", "times three");
+    start_at("2x [&plus;](url) [&#51;](url)", {1}, "x", "x plus three");
+    start_at("2x [speed](3)", {1}, "2x", "two times speed");
+    for (const std::string_view text :
+         {"1,200x", "1,**200x**", "1,[200x](url)", "[1](url),200x", "1[&comma;](url)200x"}) {
+        if (tokens(text) != tokens("1,200x")) throw std::runtime_error("Link changed grouped number pronunciation");
+        start_at(text, {text.find('x')}, "x", "x");
+    }
+    start_at("12:[30x](url)", {6}, "x", "x");
+    start_at("[Play](1),[2x](url)", {11}, "2x", "two times");
+    start_at("1,\n[2x](url)", {5}, "2x", "two times");
+    start_at("2x\n\n[3](url)", {1}, "2x", "two times. three");
     for (const auto pair : {"v1.2,v3.4", "v1.2!v3.4", "v1.2?v3.4"})
         start_at(pair, {8}, "v3.4", "version three point four");
     for (const auto ellipsis : {"v1.2… Next.", "v1.2... Next.", "v1.2&hellip; Next."})

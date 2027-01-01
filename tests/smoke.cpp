@@ -51,6 +51,14 @@ int main(int argc, char** argv) try {
                 release.words[0].begin_sample < release.words[0].end_sample &&
                 release.words[0].end_sample <= release.words[1].begin_sample && release.words[1].text == "now",
             "Unexpected version selection");
+    constexpr std::string_view playback = "Café. Listen at [**1.5**&times;](url) speed.";
+    const auto rate =
+        engine.speak(playback, "otis", 1.f, kitten::ReadingProfile::adaptive, {}, {playback.find("times")});
+    require(rate.words.size() == 2 && rate.words[0].text == "1.5**&times;" && rate.words[0].source == "generated" &&
+                rate.words[0].begin_byte == playback.find("1.5") && rate.words[0].end_byte == playback.find(']') &&
+                rate.words[0].begin_sample < rate.words[0].end_sample &&
+                rate.words[0].end_sample <= rate.words[1].begin_sample && rate.words[1].text == "speed",
+            "Unexpected multiplier selection");
     constexpr std::string_view title = "Earlier. Ask **Dr.** Rivera.";
     const auto doctor = engine.speak(title, "otis", 1.f, kitten::ReadingProfile::adaptive, {}, {title.find(".**")});
     require(doctor.words.size() == 2 && doctor.words[0].text == "Dr." && doctor.words[0].source == "context" &&
