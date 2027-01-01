@@ -117,6 +117,8 @@ All input modes use the same Markdown parser. It reads headings, list items, tab
 
 Markdown character references are decoded once. `&#65;` reads as “A” and `caf&eacute;` reads like `café` with one timing row for the full source spelling. Unknown names, escaped ampersands and inline code stay literal. A standalone `&` reads as “and.”
 
+In prose, `v1.2.3` reads “version one point two point three” and `V3.12` reads “version three point twelve.” Each version has one highlight. Selecting a dot or any digit resumes at the start of the version. Use a standalone `v` or `V` prefix attached to two or three dot-separated numbers of up to six digits each. Leading zeros are spoken digit by digit. Inline code, bare decimals, and versions with prerelease or build suffixes keep their basic readings.
+
 ## English grammar
 
 With the bundled grammar, the default Conan build reads prices prefixed with `$`, `£` or `€`, clock times, ISO calendar dates, and common metric measurements and ranges.

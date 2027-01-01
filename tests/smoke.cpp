@@ -43,6 +43,14 @@ int main(int argc, char** argv) try {
         }
         throw std::runtime_error("Unexpectedly accepted: " + bad);
     }
+    constexpr std::string_view update = "Café. Install [v1.**12**.3](url) now.";
+    const auto release = engine.speak(update, "otis", 1.f, kitten::ReadingProfile::adaptive, {}, {update.find("12")});
+    require(release.words.size() == 2 && release.words[0].text == "v1.**12**.3" &&
+                release.words[0].source == "generated" && release.words[0].begin_byte == update.find("v1") &&
+                release.words[0].end_byte == update.find(']') &&
+                release.words[0].begin_sample < release.words[0].end_sample &&
+                release.words[0].end_sample <= release.words[1].begin_sample && release.words[1].text == "now",
+            "Unexpected version selection");
     constexpr std::string_view title = "Earlier. Ask **Dr.** Rivera.";
     const auto doctor = engine.speak(title, "otis", 1.f, kitten::ReadingProfile::adaptive, {}, {title.find(".**")});
     require(doctor.words.size() == 2 && doctor.words[0].text == "Dr." && doctor.words[0].source == "context" &&
