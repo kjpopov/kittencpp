@@ -305,12 +305,16 @@ bool numeric_operand(string_view after, string_view source, std::span<const Slic
             remaining = slice.pause ? std::span<const Slice>{} : remaining.subspan(1);
         }
     };
-    advance(true);
-    if (after.starts_with('+') || after.starts_with('-'))
-        after.remove_prefix(1);
-    else if (after.starts_with("−"))
-        after.remove_prefix(3);
-    advance(true);
+    // Parentheses and unary signs can precede the number in either order.
+    for (;;) {
+        advance(true);
+        if (after.starts_with('(') || after.starts_with('+') || after.starts_with('-'))
+            after.remove_prefix(1);
+        else if (after.starts_with("−"))
+            after.remove_prefix(3);
+        else
+            break;
+    }
     if (after.starts_with('.')) {
         after.remove_prefix(1);
         advance(false);

@@ -194,6 +194,9 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("Normalization mismatch");
     for (const auto& [written, spoken] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
              {"Play at 1.5x speed.", "Play at one point five times speed."},
+             {"2x (normal speed)", "two times (normal speed)"},
+             {"2x (3)", "two x three"},
+             {"2× (3)", "two times three"},
              {"0.75×,2x!3x?4×", "zero point seven five times, two times! three times? four times"},
              {"‘1.50x’", "‘one point five zero times’"},
              {"[**1.5**&times;](url)…", "one point five times…"}})
@@ -408,6 +411,12 @@ int main(int argc, char** argv) try {
     start_at("`1.5×`", {4}, "×", "times");
     start_at("2×3", {1}, "×", "times three");
     start_at("2× 3", {2}, "×", "times three");
+    start_at("2x (3)", {1}, "x", "x three");
+    start_at("2× (3)", {2}, "×", "times three");
+    start_at("2&times; ( [3](url) )", {3}, "&times;", "times three");
+    start_at("2x ( -3 )", {1}, "x", "x -3");
+    start_at("2x -(3)", {1}, "x", "x -(3)");
+    start_at("2x (normal speed)", {1}, "2x", "two times normal speed");
     start_at("2&times;&nbsp;3", {3}, "&times;", "times three");
     start_at("2&times;&#10;3", {3}, "&times;", "times three");
     start_at("2&times;&#13;3", {3}, "&times;", "times three");
