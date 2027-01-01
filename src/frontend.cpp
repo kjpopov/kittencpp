@@ -27,7 +27,7 @@ struct Slice {
     size_t begin, size;
     char pause;
     bool entity, literal;
-    bool paragraph_end = false;
+    bool paragraph_end = false, soft_break = false;
 };
 struct Markdown {
     string_view source;
@@ -60,6 +60,7 @@ struct Markdown {
             auto& md = *static_cast<Markdown*>(ctx);
             if (md.stop.stop_requested()) return 1;
             if (type == MD_TEXT_BR) md.pause('.');
+            if (type == MD_TEXT_SOFTBR && !md.slices.empty()) md.slices.back().soft_break = true;
             if (md.code || (type != MD_TEXT_NORMAL && type != MD_TEXT_CODE && type != MD_TEXT_ENTITY)) return 0;
             // Inline code can also generate synthetic whitespace outside the source.
             const auto offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(md.source.data());
@@ -125,7 +126,7 @@ struct DecodedRun {
     size_t base;
     string_view original;
     char pause;
-    bool literal, paragraph_end;
+    bool literal, paragraph_end, soft_break;
 
     DecodedRun(string_view source, std::span<const Slice>& remaining, const std::stop_token& stop)
         : base(remaining.front().begin) {
@@ -142,6 +143,7 @@ struct DecodedRun {
         remaining = remaining.subspan(count);
         pause = run.back().pause;
         paragraph_end = run.back().paragraph_end;
+        soft_break = run.back().soft_break;
         literal = run.front().literal;
         if (count == 1 && !run.front().entity) {
             original = source.substr(base, run.front().size);
@@ -323,9 +325,17 @@ bool numeric_operand(string_view after, string_view source, std::span<const Slic
 }
 
 // Keep both operands and the operator separate in expressions such as 2×3 or 2x 3.
-size_t multiplier_suffix(string_view before, string_view after, string_view source, std::span<const Slice> remaining) {
+size_t multiplier_suffix(string_view previous, string_view before, string_view after, string_view source,
+                         std::span<const Slice> remaining) {
     const size_t width = after.starts_with('x') ? 1 : after.starts_with("×") ? 2 : 0;
-    if (!width || !prose_start(before)) return 0;
+    if (!width) return 0;
+    std::string prefix;
+    if (before.size() < 2 && !previous.empty()) {
+        prefix = previous;
+        prefix += before;
+        before = prefix;
+    }
+    if (!prose_start(before)) return 0;
     // Avoid consuming just the tail of a grouped number or clock time.
     if (before.size() >= 2 && ",:"sv.contains(before.back()) && digit(before[before.size() - 2])) return 0;
     after.remove_prefix(width);
@@ -551,6 +561,9 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
         spelling.clear();
         return emit(std::move(unit));
     };
+    // A link can split a grouped number (1,[200x](url)). Keep only enough visible
+    // bytes for a digit and separator or a UTF-8 opening quote, never the URL.
+    std::string previous;
     while (!remaining.empty()) {
         const DecodedRun run(text, remaining, stop);
         literal = run.literal;
@@ -637,7 +650,8 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
                     ++i;
                 } else if (!literal) {
                     const auto following = run.pause ? std::span<const Slice>{} : remaining;
-                    if (const auto suffix = multiplier_suffix(s.substr(0, start), s.substr(i), text, following)) {
+                    if (const auto suffix =
+                            multiplier_suffix(previous, s.substr(0, start), s.substr(i), text, following)) {
                         phones += " " + pronounce(lexicon, "times");
                         i += suffix;
                     }
@@ -668,6 +682,12 @@ void scan(string_view text, std::span<const Slice> remaining, json_object* lexic
         }
         if (!finish_word()) return;
         if (run.pause && !emit(Unit{0, 0, {}, run.pause, run.pause == '.', run.paragraph_end})) return;
+        if (run.pause || run.soft_break) {
+            previous.clear();
+        } else if (!remaining.empty()) {
+            previous += s.substr(size > 3 ? size - 3 : 0);
+            if (previous.size() > 3) previous.erase(0, previous.size() - 3);
+        }
     }
 }
 

@@ -433,6 +433,14 @@ int main(int argc, char** argv) try {
     start_at("[2×](url) 3", {2}, "×", "times three");
     start_at("2x [&plus;](url) [&#51;](url)", {1}, "x", "x plus three");
     start_at("2x [speed](3)", {1}, "2x", "two times speed");
+    for (const std::string_view text :
+         {"1,200x", "1,**200x**", "1,[200x](url)", "[1](url),200x", "1[&comma;](url)200x"}) {
+        if (tokens(text) != tokens("1,200x")) throw std::runtime_error("Link changed grouped number pronunciation");
+        start_at(text, {text.find('x')}, "x", "x");
+    }
+    start_at("12:[30x](url)", {6}, "x", "x");
+    start_at("[Play](1),[2x](url)", {11}, "2x", "two times");
+    start_at("1,\n[2x](url)", {5}, "2x", "two times");
     start_at("2x\n\n[3](url)", {1}, "2x", "two times. three");
     for (const auto pair : {"v1.2,v3.4", "v1.2!v3.4", "v1.2?v3.4"})
         start_at(pair, {8}, "v3.4", "version three point four");
